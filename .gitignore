@@ -1,0 +1,20 @@
+# Segredos e variáveis locais
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Ambientes virtuais e caches Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Sistema operacional e IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
