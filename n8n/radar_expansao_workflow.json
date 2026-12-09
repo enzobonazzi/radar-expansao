@@ -1,0 +1,227 @@
+{
+  "name": "Radar de Expansao PetViva - Atualizacao Semanal",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 6,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "node-schedule",
+      "name": "Agendamento Semanal (Segunda 06h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  COALESCE((SELECT MAX(ano)::text FROM silver.fato_indicadores_municipais WHERE populacao IS NOT NULL), '0') AS ultimo_ano_pop,\n  COALESCE((SELECT MAX(ano)::text FROM silver.fato_indicadores_municipais WHERE pib_reais IS NOT NULL), '0') AS ultimo_ano_pib,\n  COALESCE((SELECT TO_CHAR(MAX(data), 'YYYY-MM-DD') FROM silver.fato_indicadores_macro WHERE indicador = 'selic_meta'), '1900-01-01') AS ultima_data_selic,\n  COALESCE((SELECT TO_CHAR(MAX(data), 'YYYY-MM-DD') FROM silver.fato_indicadores_macro WHERE indicador = 'dolar_comercial'), '1900-01-01') AS ultima_data_dolar;",
+        "options": {}
+      },
+      "id": "node-pg-check",
+      "name": "Supabase - Consultar Ultimos Periodos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "CONFIGURAR_NO_N8N",
+          "name": "Supabase Postgres (Radar de Expansao)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "node-ibge-pop",
+      "name": "IBGE - Checar Ultimo Ano Populacao",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/1?formato=json' }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "node-bcb-selic",
+      "name": "BCB - Checar Ultima Data Selic",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const db = $('Supabase - Consultar Ultimos Periodos').first().json;\nconst ibgeList = $('IBGE - Checar Ultimo Ano Populacao').all().map(i => i.json);\nconst bcbLast = $('BCB - Checar Ultima Data Selic').first().json;\n\nconst maxIbgePop = ibgeList.length\n  ? Math.max(...ibgeList.map(p => parseInt(p.id, 10)).filter(n => !Number.isNaN(n)))\n  : 0;\n\nlet bcbIso = '1900-01-01';\nif (bcbLast && bcbLast.data) {\n  const [dd, mm, yyyy] = String(bcbLast.data).split('/');\n  bcbIso = `${yyyy}-${mm}-${dd}`;\n}\n\nconst dbPop = parseInt(db.ultimo_ano_pop || '0', 10);\nconst dbSelic = String(db.ultima_data_selic || '1900-01-01');\n\nconst hasNewIbge = maxIbgePop > dbPop;\nconst hasNewBcb = bcbIso > dbSelic;\n\nreturn [{\n  json: {\n    has_new_data: hasNewIbge || hasNewBcb,\n    has_new_ibge: hasNewIbge,\n    has_new_bcb: hasNewBcb,\n    db_ultimo_ano_pop: dbPop,\n    api_ultimo_ano_pop: maxIbgePop,\n    db_ultima_data_selic: dbSelic,\n    api_ultima_data_selic: bcbIso\n  }\n}];"
+      },
+      "id": "node-compare",
+      "name": "Comparar API vs Supabase",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.has_new_data }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "node-if",
+      "name": "Existem Dados Novos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1180,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "cd /caminho/para/radar-expansao && .venv/bin/python -m src.run_pipeline --incremental"
+      },
+      "id": "node-run-pipeline",
+      "name": "Executar Pipeline Incremental (Bronze->Silver->Gold)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "node-noop",
+      "name": "Base Ja Atualizada",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Agendamento Semanal (Segunda 06h)": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Consultar Ultimos Periodos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Consultar Ultimos Periodos": {
+      "main": [
+        [
+          {
+            "node": "IBGE - Checar Ultimo Ano Populacao",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "BCB - Checar Ultima Data Selic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IBGE - Checar Ultimo Ano Populacao": {
+      "main": [
+        [
+          {
+            "node": "Comparar API vs Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BCB - Checar Ultima Data Selic": {
+      "main": [
+        [
+          {
+            "node": "Comparar API vs Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comparar API vs Supabase": {
+      "main": [
+        [
+          {
+            "node": "Existem Dados Novos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existem Dados Novos?": {
+      "main": [
+        [
+          {
+            "node": "Executar Pipeline Incremental (Bronze->Silver->Gold)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Base Ja Atualizada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
