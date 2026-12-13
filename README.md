@@ -56,6 +56,7 @@ O relatório completo está em [docs/exploracao-apis.md](docs/exploracao-apis.md
 - O IBGE aceita até 100.000 valores por chamada (municípios vezes anos). A ingestão usa uma chamada por UF, com todos os anos juntos.
 - Não existe estimativa de população para 2022 e 2023, e o PIB mais recente é de 2023. O PIB per capita usa a população de 2023 interpolada entre o Censo 2022 e a estimativa de 2024.
 - As estimativas de população têm duas bases (até 2021 e de 2024 em diante). O crescimento é medido em duas janelas, Censo 2010 a 2022 e Censo 2022 a 2026, nunca atravessando a mudança de base.
+- A renda por município só existe nos Censos de 2010 e 2022. A evolução entre os dois é mostrada ao lado da inflação do período, como referência.
 - O PIB per capita é distorcido por cidades industriais e de royalties. Por isso a renda do ranking vem do rendimento domiciliar do Censo 2022, e o PIB per capita fica só na base de consulta.
 - A concorrência pode ser medida pelo CEMPRE (IBGE), com unidades locais por município e por CNAE. Ele só chega à classe do CNAE: quatro verticais têm classe própria, e clínicas odontológicas e pet shops usam a classe mais próxima.
 - Uma carga completa de teste ocupou 78 MB, contra 500 MB do plano gratuito, e levou cerca de 5 minutos. Com as seis verticais e a concorrência só de 2022 a 2024, a estimativa é de cerca de 57 MB.

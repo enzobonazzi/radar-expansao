@@ -108,3 +108,18 @@ A direção veio da pessoa: considerar saturação e histórico da cidade, e var
 Dois pontos a IA decidiu na implementação e avisou: o ritmo de abertura é medido em unidades por 100 mil habitantes, e não em porcentagem, porque muitas cidades não tinham nenhuma unidade em 2022. E o teto no percentil 95 saiu, porque só existia para conter o PIB per capita.
 
 O topo deixou de ser dominado por cidades de mineração e royalties. A IA apontou um caso a olhar: em academias, Boa Vista e Manaus aparecem no top 5 com renda baixa.
+
+## 9. Histórico da renda
+
+### Prompt
+> estamos analisando os dados desde quando?
+
+> sobre a renda por pessoa, não tem informações anteriores, pra saber também desse histórico?
+
+> concordo, apenas como referência, pois serve apenas pra mostrar a evolução da renda, e talvez mostrar da inflação tb, na precisa ser um novo critério
+
+### O que a IA entregou
+A IA listou o período de cada dado e o que a nota de fato usa. Sobre a renda, encontrou a mesma medida no Censo 2010 (tabela 3578), testou em oito estados e mostrou que os valores são nominais e que cidades de renda baixa crescem mais em porcentagem. Recomendou usar o dado só como referência. Depois do aceite, carregou a renda de 2010, trocou a fonte do IPCA pela série histórica (tabela 1737, desde 2000) e calculou a inflação entre os dois Censos (106,1%) e a variação real da renda de cada município.
+
+### O que foi ajustado
+A ideia de olhar o histórico da renda e de mostrar a inflação ao lado foi da pessoa. A decisão de não criar um oitavo critério foi tomada em conjunto.

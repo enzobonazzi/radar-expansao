@@ -16,7 +16,7 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 | --- | --- | --- |
 | 1. Planejamento com IA | Parcial | prd.md, spec.md e agents.md atualizados para seis verticais. Critérios e pesos validados em 13/12/2026. Falta validar os portes mínimos e o sinal de momento |
 | 2. Exploração das APIs | Concluída | [docs/exploracao-apis.md](docs/exploracao-apis.md), com as seis verticais testadas no CEMPRE (seção 9.3) |
-| 3. Bronze | Concluída | Carga inicial em `src/ingestao/`, rodada no Supabase em 13/12/2026: 198 lotes, sem falhas pendentes |
+| 3. Bronze | Concluída | Carga inicial em `src/ingestao/`, rodada no Supabase em 13/12/2026: 226 lotes, sem falhas pendentes |
 | 4. Silver | Concluída | `silver.atualizar()` em `sql/06`, rodada em 13/12/2026. Nenhum fato sem `bronze_id` válido |
 | 5. Gold | Concluída | `gold.atualizar()` em `sql/07`, rodada em 13/12/2026, com o ranking das seis verticais em sete critérios |
 | 6. n8n | Parcial | Ping registrado publicado e rodando todo dia. Falta o workflow semanal, que fará a atualização sozinho, sem Python, e o print de uma execução |
@@ -43,12 +43,13 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: carga inicial da bronze escrita em `src/ingestao/` e rodada no Supabase.
 - 13/12/2026: transformação escrita em SQL (`silver.atualizar()` e `gold.atualizar()`) e rodada no Supabase em 9 segundos.
 - 13/12/2026: ranking refeito com sete critérios. Renda do Censo 2022 ingerida (27 lotes), estabilidade econômica e ritmo de abertura calculados, pesos novos carregados.
+- 13/12/2026: renda do Censo 2010 carregada como referência, com a variação nominal e real até 2022. O IPCA passou a vir da série histórica (tabela 1737), desde 2000.
 
 ## Situação do banco em 13/12/2026
 
-- 92 MB usados de 500 MB. Eram 68 MB: a segunda transformação regravou as linhas da silver e o espaço antigo ficou reservado. Acompanhar nas próximas execuções.
-- As 18 tabelas existem. A bronze tem 198 lotes: 192 do IBGE (5.571 municípios, população, Censo, renda, PIB, IPCA e unidades locais das seis verticais) e 6 do BCB (Selic e câmbio desde 2000).
-- Silver: 5.571 municípios, 128.132 linhas de população, 122.540 de PIB, 5.570 de renda do Censo, 100.260 de unidades locais e 16.694 de indicadores macro.
+- 95 MB usados de 500 MB. Eram 68 MB: a segunda transformação regravou as linhas da silver e o espaço antigo ficou reservado. Acompanhar nas próximas execuções.
+- As 18 tabelas existem. A bronze tem 226 lotes: 220 do IBGE (5.571 municípios, população, Censo, renda de 2010 e de 2022, PIB, IPCA e unidades locais das seis verticais) e 6 do BCB (Selic e câmbio desde 2000).
+- Silver: 5.571 municípios, 128.132 linhas de população, 122.540 de PIB, 11.135 de renda dos dois Censos, 100.260 de unidades locais e 16.934 de indicadores macro.
 - Gold: 5.571 municípios em `indicadores_municipio`, 324 meses em `contexto_macro` e 3.424 linhas em `ranking_expansao` (687 cidades nas verticais com porte mínimo de 50 mil habitantes e 338 nas de 100 mil).
 - Boa Esperança do Norte (MT) é o único município sem PIB, sem renda e sem crescimento, e fica fora dos rankings.
 - `ops.log_execucoes` tem três registros de `carga_inicial`: dois com erro, pela instabilidade do BCB, e o último com sucesso.
@@ -63,6 +64,7 @@ Refeito em 13/12/2026, depois da decisão de considerar saturação do mercado e
 - **O topo mudou de perfil.** As cidades de mineração e royalties saíram: Parauapebas caiu do 1º lugar para posições entre 37ª e 132ª, exceto em farmácias, onde é a 7ª (renda pesa 5 e a cidade cresce muito). Maricá e Camaçari ficaram abaixo da 40ª em todos os ramos.
 - **As listas ficaram diferentes entre si:** 15 cidades diferentes ocupam os 30 lugares do top 5, com quatro líderes: São José (SC) em farmácias, clínicas odontológicas e pet shops, Boa Vista (RR) em academias, Chapecó (SC) em alimentação e Parnamirim (RN) em idiomas.
 - **Ponto a olhar:** em academias, Boa Vista e Manaus entram no top 5 com nota de renda baixa (34 e 27), puxadas por crescimento, estabilidade e pouca concorrência. Se parecer errado para o ramo, o ajuste é subir o peso da renda ou criar um piso de renda.
+- **Evolução da renda (referência, fora da nota):** entre 2010 e 2022 a inflação foi de 106,1%. A renda real subiu 26% na mediana dos municípios e caiu em 501. Boa Vista (-9,8%) e Manaus (-15,6%), que aparecem no top 5 de academias, perderam poder de compra. Seis municípios criados depois de 2010 não têm o dado.
 - **Conferência:** os valores batem com a exploração (Maricá: renda de R$ 1.707,99 e oscilação de 64,1. Mediana da oscilação acima de 50 mil habitantes: 7,6). Nenhum fato de renda sem `bronze_id` válido.
 
 ## O que o primeiro ranking mostrou
@@ -94,6 +96,7 @@ O ranking roda e os números batem com a exploração de novembro (mediana do PI
 - 13/12/2026: cada lote da bronze tem uma chave única (`chave_lote`), que impede gravar o mesmo pedido duas vezes, venha do Python ou do n8n.
 - 13/12/2026: o ranking tem sete critérios (população, renda, crescimento estrutural, crescimento recente, estabilidade econômica, concorrência e ritmo de abertura). A renda vem do Censo 2022, e o peso dela varia por ramo (5 em farmácias, 20 a 30 nos outros). Pesos validados.
 - 13/12/2026: o ritmo de abertura entra na nota como "menos é melhor", com peso 5.
+- 13/12/2026: a evolução da renda (2010 a 2022) e a inflação do período aparecem só como referência na tela. Não são critério da nota.
 
 ## Decisões pendentes
 
@@ -124,6 +127,7 @@ Outras:
 
 - A série da meta da Selic (432) traz todos os dias do calendário e inclui datas futuras, até a próxima reunião do Copom (em 13/12/2026 ia até 27/01/2027). A silver deve descartar datas depois do dia da carga.
 - O câmbio (10813) só tem dias úteis.
+- O IPCA vem da tabela 1737 do IBGE. O workflow semanal do n8n deve buscar os meses novos nela, e não na 7060.
 - A API do BCB oscila: em 13/12/2026 devolveu HTTP 502 e 503 por cerca de 15 minutos. O workflow do n8n precisa tentar de novo e registrar a falha sem parar o resto.
 
 ## Recursos
