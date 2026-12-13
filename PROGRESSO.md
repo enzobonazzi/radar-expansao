@@ -8,7 +8,7 @@ Mapa para retomar o trabalho. Atualize este arquivo ao fim de cada sessão.
 
 O escopo mudou em 13/12/2026. O projeto passou a ser individual, e o Radar deixou de atender uma vertical só: ele atende as seis do desafio, a pessoa escolhe a vertical na tela e recebe 5 cidades com a justificativa de cada uma. A base parte das perguntas guia do desafio.
 
-A fundação continua valendo: exploração das APIs, banco no Supabase com as camadas criadas, teste de capacidade e ping diário. O planejamento (prd.md, spec.md, agents.md) foi reescrito para o novo escopo. O modelo novo já está em `sql/` e aplicado no Supabase. Falta validar as propostas do PRD e escrever todo o código: ingestão, transformação, workflow semanal e dashboard.
+A fundação continua valendo: exploração das APIs, banco no Supabase com as camadas criadas, teste de capacidade e ping diário. O planejamento (prd.md, spec.md, agents.md) foi reescrito para o novo escopo. O modelo novo está em `sql/` e aplicado no Supabase, e a bronze está carregada com todo o histórico das duas APIs. Falta validar as propostas do PRD e escrever a transformação em SQL, o workflow semanal do n8n e o dashboard.
 
 ## Por etapa do desafio
 
@@ -16,10 +16,10 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 | --- | --- | --- |
 | 1. Planejamento com IA | Parcial | prd.md, spec.md e agents.md atualizados para seis verticais. Falta validar os itens `[PROPOSTA]` do PRD (pesos, portes mínimos, teto do PIB per capita, sinal de momento) |
 | 2. Exploração das APIs | Concluída | [docs/exploracao-apis.md](docs/exploracao-apis.md), com as seis verticais testadas no CEMPRE (seção 9.3) |
-| 3. Bronze | Parcial | DDL aplicado no Supabase. Falta o script de ingestão em `src/ingestao/` |
-| 4. Silver | Parcial | DDL do modelo novo aplicado, com `dim_vertical` carregada. Falta o código em `src/transformacao/` |
-| 5. Gold | Parcial | As quatro tabelas criadas, com `criterios_vertical` carregada (pesos propostos). Falta o código que preenche as outras três |
-| 6. n8n | Parcial | Ping registrado publicado e rodando todo dia. Falta o workflow semanal de atualização e o print de uma execução |
+| 3. Bronze | Concluída | Carga inicial em `src/ingestao/`, rodada no Supabase em 13/12/2026: 171 lotes, sem falhas pendentes |
+| 4. Silver | Parcial | DDL do modelo novo aplicado, com `dim_vertical` carregada. Falta a função `silver.atualizar()` |
+| 5. Gold | Parcial | As quatro tabelas criadas, com `criterios_vertical` carregada (pesos propostos). Falta a função `gold.atualizar()` |
+| 6. n8n | Parcial | Ping registrado publicado e rodando todo dia. Falta o workflow semanal, que fará a atualização sozinho, sem Python, e o print de uma execução |
 | 7. Streamlit | Não iniciada | Seleção de vertical e recorte, 5 cidades com justificativa, base de consulta e contexto macro |
 | 8. GitHub e README | Em andamento | README atualizado para o novo escopo. Faltam prints e o link do app |
 | Apresentação (6 slides) | Não iniciada | |
@@ -40,10 +40,14 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: prd.md reescrito e spec.md, agents.md e README.md atualizados para o novo escopo.
 - 13/12/2026: SQL do modelo novo escrito e aplicado no Supabase, com as seis verticais e os 30 pesos carregados por [sql/05_verticais.sql](sql/05_verticais.sql).
 
+- 13/12/2026: carga inicial da bronze escrita em `src/ingestao/` e rodada no Supabase.
+
 ## Situação do banco em 13/12/2026
 
-- 11 MB usados de 500 MB.
-- As 17 tabelas existem. Têm linhas só `silver.dim_vertical` (6), `gold.criterios_vertical` (30) e `ops.log_execucoes`. Nenhuma carga das APIs foi feita no Supabase.
+- 15 MB usados de 500 MB.
+- As 17 tabelas existem. A bronze tem 171 lotes: 165 do IBGE (5.571 municípios, população, Censo, PIB, IPCA e unidades locais das seis verticais) e 6 do BCB (Selic e câmbio desde 2000).
+- Na silver e na gold, só têm linhas `silver.dim_vertical` (6) e `gold.criterios_vertical` (30).
+- `ops.log_execucoes` tem três registros de `carga_inicial`: dois com erro, pela instabilidade do BCB, e o último com sucesso.
 - `ops.log_execucoes` tem 27 registros de sucesso, de 19/11 a 13/12, e 2 de erro, ambos de 19/11 (testes).
 - O projeto não pausou por inatividade: o ping diário cumpre o papel.
 
@@ -60,6 +64,8 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: o Radar atende as seis verticais do desafio. A pessoa escolhe a vertical e o recorte na tela e recebe 5 cidades com justificativa.
 - 13/12/2026: as perguntas guia do desafio são a base das perguntas de negócio do PRD.
 - 13/12/2026: a concorrência usa só a série 9528 do CEMPRE (2022 a 2024). A série antiga (6450) não é carregada.
+- 13/12/2026: a carga inicial é em Python e a atualização semanal é feita só pelo n8n. Para isso a transformação é SQL dentro do banco (`silver.atualizar()` e `gold.atualizar()`), chamada pelos dois.
+- 13/12/2026: cada lote da bronze tem uma chave única (`chave_lote`), que impede gravar o mesmo pedido duas vezes, venha do Python ou do n8n.
 
 ## Decisões pendentes
 
@@ -84,11 +90,17 @@ Outras:
 ## Próximos passos, em ordem
 
 1. Validar as propostas do PRD e fechar os pesos (pode ser feito depois de ver o ranking rodando: os pesos ficam em tabela).
-2. Escrever a ingestão em `src/ingestao/` (idempotente, por UF, com retentativas) e carregar a bronze.
-3. Escrever a transformação em `src/transformacao/` (bronze para silver e gold), incluindo o ranking das seis verticais, e conferir o topo de cada uma.
-4. Montar o workflow semanal de atualização no n8n (só períodos novos) e tirar o print de uma execução.
+2. Escrever a transformação em SQL (`silver.atualizar()` e `gold.atualizar()`), incluindo o ranking das seis verticais, rodar e conferir o topo de cada uma.
+3. Conferir a rastreabilidade: nenhum fato da silver sem `bronze_id` válido.
+4. Montar o workflow semanal no n8n (busca os períodos novos, grava na bronze e chama as funções) e tirar o print de uma execução.
 5. Construir o dashboard em `src/app/` e publicá-lo no Streamlit Cloud.
 6. Completar o README (prints, link, seção de IA), revisar os registros de `prompts/` e montar os 6 slides.
+
+## Pontos de atenção para a transformação
+
+- A série da meta da Selic (432) traz todos os dias do calendário e inclui datas futuras, até a próxima reunião do Copom (em 13/12/2026 ia até 27/01/2027). A silver deve descartar datas depois do dia da carga.
+- O câmbio (10813) só tem dias úteis.
+- A API do BCB oscila: em 13/12/2026 devolveu HTTP 502 e 503 por cerca de 15 minutos. O workflow do n8n precisa tentar de novo e registrar a falha sem parar o resto.
 
 ## Recursos
 

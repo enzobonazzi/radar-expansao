@@ -50,3 +50,29 @@ Em seguida reescreveu o prd.md e atualizou spec.md, agents.md, README.md e PROGR
 
 ### O que foi ajustado
 A revisar. Os pesos das quatro verticais novas, os portes mínimos, o teto do PIB per capita no percentil 95 e a regra do sinal de momento são propostas da IA, marcadas com `[PROPOSTA]` no PRD.
+
+## 5. Stack e atualização só pelo n8n
+
+### Prompt
+> qual stack vc recomenda?
+
+> Só uma coisa, a ingestão inicial é em python, a incremental não poderia ser só com n8n?
+
+### O que a IA entregou
+Na primeira resposta, a IA recomendou que o n8n agendasse a atualização e disparasse o pipeline em Python pelo GitHub Actions. Depois da segunda pergunta, reconheceu que a atualização só pelo n8n era melhor, com uma condição: a transformação precisava ser SQL dentro do banco, para que o Python e o n8n chamassem a mesma regra.
+
+### O que foi ajustado
+A ideia de fazer a atualização só com o n8n foi da pessoa e mudou a arquitetura proposta pela IA. O spec.md passou a prever funções SQL de transformação, e o `pandas` saiu do pipeline.
+
+## 6. Modelo novo e carga inicial da bronze
+
+### Prompt
+> pode [fazer o push, escrever o SQL do modelo novo e aplicar no Supabase]
+
+> Sim, pode atualizar [o spec.md e o agents.md e seguir para a ingestão em Python]
+
+### O que a IA entregou
+O SQL do modelo de seis verticais, com as verticais e os pesos carregados por arquivo e uma trava que falha se os pesos não somarem 100. Depois a carga inicial em `src/ingestao/`, com uma chave única por lote, e a execução no Supabase: 171 lotes na bronze.
+
+### O que foi ajustado
+A carga precisou de três execuções. A API do Banco Central devolveu erros 502 e 503 por cerca de 15 minutos, e os lotes que falharam foram buscados nas execuções seguintes, sem repetir os que já estavam gravados. A IA também encontrou datas futuras na série da Selic, que ficaram anotadas para a transformação.
