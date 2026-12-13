@@ -8,7 +8,7 @@ Mapa para retomar o trabalho. Atualize este arquivo ao fim de cada sessão.
 
 O escopo mudou em 13/12/2026. O projeto passou a ser individual, e o Radar deixou de atender uma vertical só: ele atende as seis do desafio, a pessoa escolhe a vertical na tela e recebe 5 cidades com a justificativa de cada uma. A base parte das perguntas guia do desafio.
 
-A fundação continua valendo: exploração das APIs, banco no Supabase com as camadas criadas, teste de capacidade e ping diário. O planejamento (prd.md, spec.md, agents.md) foi reescrito para o novo escopo. O modelo novo está em `sql/` e aplicado no Supabase, e a bronze está carregada com todo o histórico das duas APIs. Falta validar as propostas do PRD e escrever a transformação em SQL, o workflow semanal do n8n e o dashboard.
+A fundação continua valendo: exploração das APIs, banco no Supabase com as camadas criadas, teste de capacidade e ping diário. O planejamento (prd.md, spec.md, agents.md) foi reescrito para o novo escopo. As três camadas estão carregadas no Supabase: a bronze com todo o histórico das duas APIs, a silver e a gold pelas funções SQL de transformação, e o ranking das seis verticais calculado. Falta revisar o critério de renda (ver "O que o primeiro ranking mostrou"), validar as propostas do PRD e construir o workflow semanal do n8n e o dashboard.
 
 ## Por etapa do desafio
 
@@ -17,8 +17,8 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 | 1. Planejamento com IA | Parcial | prd.md, spec.md e agents.md atualizados para seis verticais. Falta validar os itens `[PROPOSTA]` do PRD (pesos, portes mínimos, teto do PIB per capita, sinal de momento) |
 | 2. Exploração das APIs | Concluída | [docs/exploracao-apis.md](docs/exploracao-apis.md), com as seis verticais testadas no CEMPRE (seção 9.3) |
 | 3. Bronze | Concluída | Carga inicial em `src/ingestao/`, rodada no Supabase em 13/12/2026: 171 lotes, sem falhas pendentes |
-| 4. Silver | Parcial | DDL do modelo novo aplicado, com `dim_vertical` carregada. Falta a função `silver.atualizar()` |
-| 5. Gold | Parcial | As quatro tabelas criadas, com `criterios_vertical` carregada (pesos propostos). Falta a função `gold.atualizar()` |
+| 4. Silver | Concluída | `silver.atualizar()` em `sql/06`, rodada em 13/12/2026. Nenhum fato sem `bronze_id` válido |
+| 5. Gold | Parcial | `gold.atualizar()` em `sql/07`, rodada em 13/12/2026, com o ranking das seis verticais. O critério de renda precisa de revisão antes de publicar |
 | 6. n8n | Parcial | Ping registrado publicado e rodando todo dia. Falta o workflow semanal, que fará a atualização sozinho, sem Python, e o print de uma execução |
 | 7. Streamlit | Não iniciada | Seleção de vertical e recorte, 5 cidades com justificativa, base de consulta e contexto macro |
 | 8. GitHub e README | Em andamento | README atualizado para o novo escopo. Faltam prints e o link do app |
@@ -41,15 +41,28 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: SQL do modelo novo escrito e aplicado no Supabase, com as seis verticais e os 30 pesos carregados por [sql/05_verticais.sql](sql/05_verticais.sql).
 
 - 13/12/2026: carga inicial da bronze escrita em `src/ingestao/` e rodada no Supabase.
+- 13/12/2026: transformação escrita em SQL (`silver.atualizar()` e `gold.atualizar()`) e rodada no Supabase em 9 segundos.
 
 ## Situação do banco em 13/12/2026
 
-- 15 MB usados de 500 MB.
+- 68 MB usados de 500 MB.
 - As 17 tabelas existem. A bronze tem 171 lotes: 165 do IBGE (5.571 municípios, população, Censo, PIB, IPCA e unidades locais das seis verticais) e 6 do BCB (Selic e câmbio desde 2000).
-- Na silver e na gold, só têm linhas `silver.dim_vertical` (6) e `gold.criterios_vertical` (30).
+- Silver: 5.571 municípios, 128.132 linhas de população, 122.540 de PIB, 100.260 de unidades locais e 16.694 de indicadores macro.
+- Gold: 5.571 municípios em `indicadores_municipio`, 324 meses em `contexto_macro` e 3.424 linhas em `ranking_expansao` (687 cidades nas verticais com porte mínimo de 50 mil habitantes e 338 nas de 100 mil).
+- Boa Esperança do Norte (MT) é o único município sem PIB e sem crescimento, e fica fora dos rankings.
 - `ops.log_execucoes` tem três registros de `carga_inicial`: dois com erro, pela instabilidade do BCB, e o último com sucesso.
 - `ops.log_execucoes` tem 27 registros de sucesso, de 19/11 a 13/12, e 2 de erro, ambos de 19/11 (testes).
 - O projeto não pausou por inatividade: o ping diário cumpre o papel.
+
+## O que o primeiro ranking mostrou
+
+O ranking roda e os números batem com a exploração de novembro (mediana do PIB per capita de R$ 29.454 e crescimento mediano de 0,13% e 0,72% ao ano). Mas o resultado tem um problema de negócio que precisa de decisão:
+
+- **Parauapebas (PA) lidera cinco das seis verticais**, e o topo de todas tem cidades de mineração, refino, polo industrial ou royalties: Camaçari (BA), Maricá (RJ), Araucária (PR), Duque de Caxias (RJ), Barcarena (PA), Serra (ES).
+- **A causa é o critério de renda.** O PIB per capita dessas cidades é alto porque a produção é registrada nelas, e não porque o morador ganha mais. O teto no percentil 95 corta o exagero, mas a cidade continua com nota de renda acima de 90.
+- **As listas das seis verticais ficaram parecidas.** A diferença entre elas vem quase só da concorrência.
+- **Saída a avaliar:** trocar o indicador de renda pelo rendimento domiciliar per capita do Censo 2022, que o IBGE publica por município, e manter o PIB per capita só como informação na tela. Falta confirmar o agregado na API. Alternativas mais simples: baixar o teto (percentil 75 ou 80) ou reduzir o peso da renda.
+- **Momento econômico:** o último mês completo é novembro de 2026, com sinal de atenção: a Selic caiu 1,25 ponto em 12 meses, o dólar subiu 6,1% e o IPCA de 12 meses está em 4,82%, acima do limite de 4,5%. Dezembro ainda não tem IPCA, então fica sem sinal, e a tela deve usar o último mês que tem.
 
 ## Decisões tomadas
 
@@ -71,6 +84,8 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 
 Propostas da IA no PRD, a validar:
 
+- [ ] Indicador de renda: manter o PIB per capita com teto, ou trocar pelo rendimento do Censo 2022 (ver "O que o primeiro ranking mostrou").
+
 - [ ] Pesos das seis verticais (os de farmácia e academia vêm do comparativo, os outros quatro são novos).
 - [ ] Porte mínimo de cidade por vertical (50 mil ou 100 mil habitantes).
 - [ ] Concorrência aproximada: clínicas odontológicas pela classe de médicos e odontólogos, e pet shops pela classe de veterinárias. A alternativa é deixar essas duas verticais sem o critério de concorrência.
@@ -89,9 +104,9 @@ Outras:
 
 ## Próximos passos, em ordem
 
-1. Validar as propostas do PRD e fechar os pesos (pode ser feito depois de ver o ranking rodando: os pesos ficam em tabela).
-2. Escrever a transformação em SQL (`silver.atualizar()` e `gold.atualizar()`), incluindo o ranking das seis verticais, rodar e conferir o topo de cada uma.
-3. Conferir a rastreabilidade: nenhum fato da silver sem `bronze_id` válido.
+1. Decidir o indicador de renda e, se for o do Censo, testar o agregado na API, ingerir e ajustar `gold.atualizar()`.
+2. Validar os pesos e os portes mínimos olhando o topo de cada vertical.
+3. Fazer o push dos commits locais.
 4. Montar o workflow semanal no n8n (busca os períodos novos, grava na bronze e chama as funções) e tirar o print de uma execução.
 5. Construir o dashboard em `src/app/` e publicá-lo no Streamlit Cloud.
 6. Completar o README (prints, link, seção de IA), revisar os registros de `prompts/` e montar os 6 slides.

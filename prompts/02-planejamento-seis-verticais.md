@@ -76,3 +76,18 @@ O SQL do modelo de seis verticais, com as verticais e os pesos carregados por ar
 
 ### O que foi ajustado
 A carga precisou de três execuções. A API do Banco Central devolveu erros 502 e 503 por cerca de 15 minutos, e os lotes que falharam foram buscados nas execuções seguintes, sem repetir os que já estavam gravados. A IA também encontrou datas futuras na série da Selic, que ficaram anotadas para a transformação.
+
+## 7. Transformação em SQL e primeiro ranking
+
+### Prompt
+> se remova como co-autor meu caro. pode seguir com a transformação, mas não faça push
+
+### O que a IA entregou
+As funções `silver.atualizar()` e `gold.atualizar()`, o script que as chama e a primeira execução no Supabase: as três camadas carregadas em 9 segundos, sem fato órfão na rastreabilidade e com o ranking das seis verticais.
+
+### O que foi ajustado
+A primeira execução falhou: a função que achata o JSON do IBGE era fundida pelo Postgres com a consulta do CEMPRE, cada linha carregava o JSON inteiro e o banco ficou sem espaço temporário. A IA reescreveu a função em `plpgsql` e a carga passou.
+
+A IA também apontou um problema no próprio ranking que tinha proposto: cidades de mineração, refino e royalties dominam o topo das seis verticais, porque o PIB per capita não mede a renda do morador. A decisão sobre o indicador de renda ficou em aberto.
+
+A coautoria da IA foi retirada das mensagens de commit a pedido da pessoa.
