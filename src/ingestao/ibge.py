@@ -14,7 +14,12 @@ AGREGADOS_MUNICIPAIS = {
     "area_censo": ("4714", "6318"),
     "crescimento_censo": ("4709", "10605"),
     "pib": ("5938", "37"),
+    "renda_censo": ("10295", "13431"),  # rendimento domiciliar per capita médio, em R$ por mês
 }
+# Conjuntos do Censo: só existe o período 2022.
+CONJUNTOS_DO_CENSO = ("populacao_censo", "area_censo", "crescimento_censo", "renda_censo")
+# Conjuntos que exigem classificação. Na renda, são os totais de sexo, cor ou raça e idade.
+CLASSIFICACOES_MUNICIPAIS = {"renda_censo": "2[6794]|86[95251]|58[95253]"}
 AGREGADO_UNIDADES_LOCAIS = ("9528", "706")  # CEMPRE
 CLASSIFICACAO_CNAE = "12762"
 AGREGADO_IPCA = ("7060", "63")
@@ -51,10 +56,11 @@ def montar_lotes_municipais(ufs, ids_cnae):
     lotes = []
     for conjunto, (agregado, variavel) in AGREGADOS_MUNICIPAIS.items():
         periodos = listar_periodos(agregado)
-        if conjunto in ("populacao_censo", "area_censo", "crescimento_censo"):
+        if conjunto in CONJUNTOS_DO_CENSO:
             periodos = ["2022"]
+        classificacao = CLASSIFICACOES_MUNICIPAIS.get(conjunto)
         for uf in ufs:
-            lotes.append(montar_lote_agregado(conjunto, agregado, variavel, periodos, f"N6[N3[{uf}]]"))
+            lotes.append(montar_lote_agregado(conjunto, agregado, variavel, periodos, f"N6[N3[{uf}]]", classificacao))
 
     # CEMPRE: as classes de todas as verticais vão na mesma chamada por UF.
     agregado, variavel = AGREGADO_UNIDADES_LOCAIS

@@ -35,46 +35,59 @@ on conflict (vertical_id) do update set
 insert into gold.criterios_vertical (vertical_id, criterio, peso_pct, sentido, justificativa)
 values
     ('farmacia', 'populacao', 30, 'maior_melhor', 'Remédio é necessidade básica e a margem é apertada: o resultado vem do volume de clientes.'),
-    ('farmacia', 'renda', 15, 'maior_melhor', 'Evita cidades sem poder de compra, sem premiar as mais ricas.'),
+    ('farmacia', 'renda', 5, 'maior_melhor', 'Remédio se compra com qualquer renda. O critério só afasta cidades sem poder de compra.'),
     ('farmacia', 'crescimento_estrutural', 15, 'maior_melhor', 'Cidade que cresce há mais de uma década cria demanda nova de forma consistente.'),
     ('farmacia', 'crescimento_recente', 15, 'maior_melhor', 'Moradores novos ainda não têm farmácia de costume.'),
-    ('farmacia', 'concorrencia', 25, 'menor_melhor', 'O setor é saturado: menos farmácias por habitante significa mais espaço.'),
+    ('farmacia', 'estabilidade_economica', 10, 'menor_melhor', 'Cidade com economia que oscila muito depende de um setor só, e o contrato de aluguel é longo.'),
+    ('farmacia', 'concorrencia', 20, 'menor_melhor', 'O setor é saturado: menos farmácias por habitante significa mais espaço.'),
+    ('farmacia', 'ritmo_abertura', 5, 'menor_melhor', 'Muitas aberturas recentes indicam corrida de concorrentes. Pesa pouco porque também podem indicar mercado aquecido.'),
 
-    ('academia', 'populacao', 20, 'maior_melhor', 'O mercado precisa ter tamanho para sustentar a unidade.'),
-    ('academia', 'renda', 30, 'maior_melhor', 'Mensalidade é gasto opcional e o primeiro a ser cortado: depende de renda.'),
+    ('academia', 'populacao', 15, 'maior_melhor', 'O mercado precisa ter tamanho para sustentar a unidade.'),
+    ('academia', 'renda', 25, 'maior_melhor', 'Mensalidade é gasto opcional e o primeiro a ser cortado: depende de renda.'),
     ('academia', 'crescimento_estrutural', 10, 'maior_melhor', 'Confirma que o crescimento da cidade não é passageiro.'),
     ('academia', 'crescimento_recente', 15, 'maior_melhor', 'Moradores novos procuram academia perto de casa.'),
-    ('academia', 'concorrencia', 25, 'menor_melhor', 'O setor cresce rápido: cidades com poucas academias por habitante têm mais espaço.'),
+    ('academia', 'estabilidade_economica', 10, 'menor_melhor', 'Cidade com economia que oscila muito depende de um setor só, e o contrato de aluguel é longo.'),
+    ('academia', 'concorrencia', 20, 'menor_melhor', 'Cidades com poucas academias por habitante têm mais espaço.'),
+    ('academia', 'ritmo_abertura', 5, 'menor_melhor', 'Muitas aberturas recentes indicam corrida de concorrentes. Pesa pouco porque também podem indicar mercado aquecido.'),
 
-    ('alimentacao', 'populacao', 30, 'maior_melhor', 'Alimentação fora de casa depende de fluxo de gente.'),
-    ('alimentacao', 'renda', 25, 'maior_melhor', 'Comer fora depende de renda disponível.'),
+    ('alimentacao', 'populacao', 25, 'maior_melhor', 'Alimentação fora de casa depende de fluxo de gente.'),
+    ('alimentacao', 'renda', 20, 'maior_melhor', 'Comer fora depende de renda disponível.'),
     ('alimentacao', 'crescimento_estrutural', 10, 'maior_melhor', 'Confirma que o crescimento da cidade não é passageiro.'),
     ('alimentacao', 'crescimento_recente', 15, 'maior_melhor', 'Moradores novos formam hábitos de consumo novos.'),
-    ('alimentacao', 'concorrencia', 20, 'menor_melhor', 'Há restaurante em quase toda cidade e a classe é ampla, então o critério pesa menos.'),
+    ('alimentacao', 'estabilidade_economica', 10, 'menor_melhor', 'Cidade com economia que oscila muito depende de um setor só, e o contrato de aluguel é longo.'),
+    ('alimentacao', 'concorrencia', 15, 'menor_melhor', 'Há restaurante em quase toda cidade e a classe é ampla, então o critério pesa menos.'),
+    ('alimentacao', 'ritmo_abertura', 5, 'menor_melhor', 'Muitas aberturas recentes indicam corrida de concorrentes. Pesa pouco porque também podem indicar mercado aquecido.'),
 
-    ('idiomas', 'populacao', 20, 'maior_melhor', 'A escola precisa de público suficiente para formar turmas.'),
-    ('idiomas', 'renda', 35, 'maior_melhor', 'Curso de idiomas é gasto de famílias com renda acima da média.'),
+    ('idiomas', 'populacao', 15, 'maior_melhor', 'A escola precisa de público suficiente para formar turmas.'),
+    ('idiomas', 'renda', 30, 'maior_melhor', 'Curso de idiomas é gasto de famílias com renda acima da média.'),
     ('idiomas', 'crescimento_estrutural', 10, 'maior_melhor', 'Confirma que o crescimento da cidade não é passageiro.'),
     ('idiomas', 'crescimento_recente', 10, 'maior_melhor', 'Famílias novas trazem alunos novos.'),
-    ('idiomas', 'concorrencia', 25, 'menor_melhor', 'O dado é exato e separa bem as cidades: muitas não têm nenhuma escola.'),
+    ('idiomas', 'estabilidade_economica', 10, 'menor_melhor', 'Cidade com economia que oscila muito depende de um setor só, e o contrato de aluguel é longo.'),
+    ('idiomas', 'concorrencia', 20, 'menor_melhor', 'O dado é exato e separa bem as cidades: muitas não têm nenhuma escola.'),
+    ('idiomas', 'ritmo_abertura', 5, 'menor_melhor', 'Muitas aberturas recentes indicam corrida de concorrentes. Pesa pouco porque também podem indicar mercado aquecido.'),
 
-    ('odontologia', 'populacao', 25, 'maior_melhor', 'A clínica precisa de volume de pacientes para ocupar a agenda.'),
-    ('odontologia', 'renda', 30, 'maior_melhor', 'Tratamento particular depende de renda.'),
+    ('odontologia', 'populacao', 20, 'maior_melhor', 'A clínica precisa de volume de pacientes para ocupar a agenda.'),
+    ('odontologia', 'renda', 25, 'maior_melhor', 'Tratamento particular depende de renda.'),
     ('odontologia', 'crescimento_estrutural', 10, 'maior_melhor', 'Confirma que o crescimento da cidade não é passageiro.'),
     ('odontologia', 'crescimento_recente', 15, 'maior_melhor', 'Moradores novos ainda não têm dentista de confiança.'),
-    ('odontologia', 'concorrencia', 20, 'menor_melhor', 'Pesa menos porque a medida é aproximada: inclui consultórios médicos.'),
+    ('odontologia', 'estabilidade_economica', 10, 'menor_melhor', 'Cidade com economia que oscila muito depende de um setor só, e o contrato de aluguel é longo.'),
+    ('odontologia', 'concorrencia', 15, 'menor_melhor', 'Pesa menos porque a medida é aproximada: inclui consultórios médicos.'),
+    ('odontologia', 'ritmo_abertura', 5, 'menor_melhor', 'Muitas aberturas recentes indicam corrida de concorrentes. Pesa pouco porque também podem indicar mercado aquecido.'),
 
-    ('petshop', 'populacao', 25, 'maior_melhor', 'Mais domicílios significam mais animais de estimação.'),
-    ('petshop', 'renda', 30, 'maior_melhor', 'Gasto com animal de estimação é opcional e cresce com a renda.'),
+    ('petshop', 'populacao', 20, 'maior_melhor', 'Mais domicílios significam mais animais de estimação.'),
+    ('petshop', 'renda', 25, 'maior_melhor', 'Gasto com animal de estimação é opcional e cresce com a renda.'),
     ('petshop', 'crescimento_estrutural', 10, 'maior_melhor', 'Confirma que o crescimento da cidade não é passageiro.'),
     ('petshop', 'crescimento_recente', 20, 'maior_melhor', 'Famílias novas na cidade são o principal público novo.'),
-    ('petshop', 'concorrencia', 15, 'menor_melhor', 'Pesa menos porque a medida é aproximada: conta clínicas veterinárias, e não lojas.')
+    ('petshop', 'estabilidade_economica', 10, 'menor_melhor', 'Cidade com economia que oscila muito depende de um setor só, e o contrato de aluguel é longo.'),
+    ('petshop', 'concorrencia', 10, 'menor_melhor', 'Pesa menos porque a medida é aproximada: conta clínicas veterinárias, e não lojas.'),
+    ('petshop', 'ritmo_abertura', 5, 'menor_melhor', 'Muitas aberturas recentes indicam corrida de concorrentes. Pesa pouco porque também podem indicar mercado aquecido.')
 on conflict (vertical_id, criterio) do update set
     peso_pct = excluded.peso_pct,
     sentido = excluded.sentido,
     justificativa = excluded.justificativa;
 
--- Trava: os pesos de cada vertical precisam somar 100 e cobrir os cinco critérios.
+-- Trava: os pesos de cada vertical precisam somar 100 e cobrir os sete critérios.
+-- sentido = 'menor_melhor' quer dizer que o valor menor recebe a nota maior.
 do $$
 declare
     problema text;
@@ -84,7 +97,7 @@ begin
       from silver.dim_vertical v
       left join (select vertical_id, sum(peso_pct) as sum_peso, count(*) as qtd
                    from gold.criterios_vertical group by vertical_id) c using (vertical_id)
-     where coalesce(sum_peso, 0) <> 100 or coalesce(qtd, 0) <> 5;
+     where coalesce(sum_peso, 0) <> 100 or coalesce(qtd, 0) <> 7;
     if problema is not null then
         raise exception 'Pesos inconsistentes em gold.criterios_vertical: %', problema;
     end if;

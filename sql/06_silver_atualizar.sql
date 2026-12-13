@@ -142,6 +142,18 @@ begin
      order by x.municipio_id, x.ano_final, x.ingerido_em desc, x.bronze_id desc
     on conflict (municipio_id, ano_final) do update set taxa_aa_pct = excluded.taxa_aa_pct, bronze_id = excluded.bronze_id;
 
+    insert into silver.fato_renda_censo (municipio_id, ano, renda_domiciliar_per_capita, bronze_id)
+    select distinct on (x.municipio_id, x.ano) x.municipio_id, x.ano, x.renda, x.bronze_id
+      from (
+            select localidade_id::integer as municipio_id, periodo::smallint as ano,
+                   silver.para_numero(valor) as renda, bronze_id, ingerido_em
+              from silver.achatar_ibge('renda_censo') where periodo ~ '^[0-9]{4}$'
+           ) x
+      join silver.dim_municipio d using (municipio_id)
+     order by x.municipio_id, x.ano, x.ingerido_em desc, x.bronze_id desc
+    on conflict (municipio_id, ano) do update
+       set renda_domiciliar_per_capita = excluded.renda_domiciliar_per_capita, bronze_id = excluded.bronze_id;
+
     -- CEMPRE: '-' é zero pela convenção do IBGE. Só as classes das verticais atendidas.
     insert into silver.fato_unidades_locais (municipio_id, ano, cnae_id, serie, unidades, bronze_id)
     select distinct on (x.municipio_id, x.ano, x.cnae_id) x.municipio_id, x.ano, x.cnae_id, '9528', x.unidades, x.bronze_id
@@ -196,6 +208,7 @@ begin
         'fato_populacao', (select count(*) from silver.fato_populacao),
         'fato_pib', (select count(*) from silver.fato_pib),
         'fato_crescimento_censo', (select count(*) from silver.fato_crescimento_censo),
+        'fato_renda_censo', (select count(*) from silver.fato_renda_censo),
         'fato_unidades_locais', (select count(*) from silver.fato_unidades_locais),
         'fato_macro', (select count(*) from silver.fato_macro)
     ) into resumo;

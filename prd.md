@@ -1,7 +1,7 @@
 # PRD: Radar de Expansão
 
 > Status: escopo redefinido em 13/12/2026. O Radar deixa de atender uma única vertical e passa a atender as seis sugeridas no desafio, com a vertical escolhida na tela.
-> Os pesos, os filtros e a regra de momento desta versão são **propostas a validar** por quem conduz o projeto. Estão marcados com `[PROPOSTA]`.
+> Os sete critérios e os pesos por vertical foram validados em 13/12/2026. Os portes mínimos e a regra de momento ainda são **propostas a validar** e estão marcados com `[PROPOSTA]`.
 > Este documento diz **o que** o cliente precisa. O **como** fica no [spec.md](spec.md). Os números que sustentam as escolhas estão em [docs/exploracao-apis.md](docs/exploracao-apis.md).
 
 ## 1. Contexto
@@ -18,7 +18,7 @@ Em vez de escolher uma vertical, o Radar atende as seis do desafio. A pessoa esc
 
 | Vertical | O que pesa mais | Por quê | Concorrência (CEMPRE) |
 | --- | --- | --- | --- |
-| Rede de farmácias | População e crescimento | Produto de necessidade básica, margem apertada, depende de volume | Exata: classe 47.71-7 |
+| Rede de farmácias | População e concorrência | Produto de necessidade básica, margem apertada, depende de volume. A renda quase não pesa | Exata: classe 47.71-7 |
 | Rede de academias | Renda | Serviço discricionário, mensalidade é o primeiro gasto cortado | Exata: classe 93.13-1 |
 | Franquia de alimentação | População e renda | Depende de fluxo de gente e de renda disponível para comer fora | Exata: classe 56.11-2 |
 | Escolas de idiomas | Renda | Gasto de famílias com renda acima da média | Exata: classe 85.93-7 |
@@ -34,6 +34,7 @@ A rede decide onde abrir por impressão ("aquela cidade parece estar crescendo",
 Há dois erros que o Radar precisa evitar, ambos citados no podcast:
 
 - Escolher a cidade só porque a população cresce, sem olhar se há renda para sustentar a unidade.
+- Confundir cidade que produz muito com cidade onde o morador ganha bem. Cidades de mineração, refino e royalties têm PIB alto e renda comum.
 - Escolher a cidade certa na hora errada, com juros, inflação ou dólar inviabilizando o investimento.
 
 ## 4. Perguntas de negócio
@@ -78,30 +79,40 @@ Com isso o Radar devolve **5 cidades**, cada uma com a nota final, a nota de cad
 
 ### 5.2 Critérios
 
-| Critério | Fonte | Indicador | Sentido |
-| --- | --- | --- | --- |
-| População | IBGE 6579 / 9324 | Estimativa mais recente | Maior é melhor |
-| Renda | IBGE 5938 / 37 e população | PIB per capita do ano mais recente, com teto no percentil 95 | Maior é melhor |
-| Crescimento estrutural | IBGE 4709 / 10605 | Taxa anual da população, Censo 2010 a 2022 (contagem) | Maior é melhor |
-| Crescimento recente | IBGE 4714 e 6579 | Taxa anual da população, Censo 2022 à estimativa mais recente | Maior é melhor |
-| Concorrência | IBGE CEMPRE 9528 / 706 | Unidades locais da atividade da vertical por 100 mil habitantes | Menor é melhor |
+São sete critérios, em três grupos: o tamanho do mercado, o histórico da cidade e a saturação do ramo.
 
-### 5.3 Pesos por vertical `[PROPOSTA]`
+| Grupo | Critério | Fonte | Indicador | Sentido |
+| --- | --- | --- | --- | --- |
+| Mercado | População | IBGE 6579 / 9324 | Estimativa mais recente | Maior é melhor |
+| Mercado | Renda | IBGE Censo 2022, 10295 / 13431 | Rendimento domiciliar por pessoa, em R$ por mês | Maior é melhor |
+| Histórico | Crescimento estrutural | IBGE 4709 / 10605 | Taxa anual da população, Censo 2010 a 2022 (contagem) | Maior é melhor |
+| Histórico | Crescimento recente | IBGE 4714 e 6579 | Taxa anual da população, Censo 2022 à estimativa mais recente | Maior é melhor |
+| Histórico | Estabilidade econômica | IBGE 5938 / 37 | Oscilação do PIB: desvio padrão das 10 últimas variações anuais | Menor é melhor |
+| Saturação | Concorrência | IBGE CEMPRE 9528 / 706 | Unidades locais da atividade da vertical por 100 mil habitantes | Menor é melhor |
+| Saturação | Ritmo de abertura | IBGE CEMPRE 9528 / 706 | Unidades abertas entre o primeiro e o último ano do CEMPRE (2022 a 2024), por 100 mil habitantes | Menor é melhor |
 
-Em porcentagem. Cada linha soma 100.
+Por que a renda vem do Censo, e não do PIB per capita: o PIB mede o que a cidade produz, e não o que o morador ganha. Parauapebas (PA) tem PIB per capita de R$ 93 mil, maior que o de Florianópolis (R$ 56 mil), mas a renda mensal por pessoa é de R$ 1.322 contra R$ 3.636. O PIB per capita continua na base de consulta (perguntas 3 a 5), fora da nota.
 
-| Vertical | População | Renda | Crescimento estrutural | Crescimento recente | Concorrência | Porte mínimo |
-| --- | --- | --- | --- | --- | --- | --- |
-| Farmácias | 30 | 15 | 15 | 15 | 25 | 50 mil hab. |
-| Academias | 20 | 30 | 10 | 15 | 25 | 100 mil hab. |
-| Alimentação | 30 | 25 | 10 | 15 | 20 | 50 mil hab. |
-| Idiomas | 20 | 35 | 10 | 10 | 25 | 100 mil hab. |
-| Clínicas odontológicas | 25 | 30 | 10 | 15 | 20 | 50 mil hab. |
-| Pet shops | 25 | 30 | 10 | 20 | 15 | 50 mil hab. |
+Por que a estabilidade econômica: a mediana da oscilação nas cidades com mais de 50 mil habitantes é 7,6. Maricá (RJ) tem 64,1 e Parauapebas 37,3. Uma economia que depende de um setor só é um risco para quem assina um contrato de aluguel de 10 anos.
+
+### 5.3 Pesos por vertical
+
+Em porcentagem. Cada linha soma 100. Validados em 13/12/2026.
+
+| Vertical | População | Renda | Cresc. estrutural | Cresc. recente | Estabilidade | Concorrência | Ritmo de abertura | Porte mínimo `[PROPOSTA]` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Farmácias | 30 | 5 | 15 | 15 | 10 | 20 | 5 | 50 mil hab. |
+| Academias | 15 | 25 | 10 | 15 | 10 | 20 | 5 | 100 mil hab. |
+| Alimentação | 25 | 20 | 10 | 15 | 10 | 15 | 5 | 50 mil hab. |
+| Idiomas | 15 | 30 | 10 | 10 | 10 | 20 | 5 | 100 mil hab. |
+| Clínicas odontológicas | 20 | 25 | 10 | 15 | 10 | 15 | 5 | 50 mil hab. |
+| Pet shops | 20 | 25 | 10 | 20 | 10 | 10 | 5 | 50 mil hab. |
 
 Justificativas:
 
-- **Farmácias e academias:** são os pesos da análise anterior, em [docs/comparativo-verticais.md](docs/comparativo-verticais.md).
+- **Renda varia com o ramo:** pesa 5 em farmácias, que vendem necessidade básica, e de 20 a 30 nos ramos de gasto opcional.
+- **Estabilidade econômica:** pesa 10 em todos os ramos, porque o risco de um contrato longo numa economia instável é o mesmo para qualquer rede.
+- **Ritmo de abertura:** pesa só 5 porque tem leitura dupla. Muita abertura pode ser corrida de concorrentes ou mercado aquecido.
 - **Alimentação:** volume e renda pesam juntos. A concorrência pesa menos porque há restaurante em quase toda cidade e a classe é ampla.
 - **Idiomas:** a renda é o critério central. O dado de concorrência é exato e separa bem as cidades (em MG, só 242 de 853 municípios têm escola).
 - **Clínicas odontológicas e pet shops:** a concorrência pesa menos porque o dado é aproximado. Dar peso alto a uma medida imprecisa enfraqueceria a recomendação.
@@ -109,9 +120,10 @@ Justificativas:
 ### 5.4 Regras `[PROPOSTA]`
 
 - **Elegibilidade:** só entram cidades com população igual ou acima do porte mínimo da vertical. Abaixo disso o mercado local dificilmente sustenta a unidade.
-- **Nota de cada critério:** posição percentual da cidade entre as elegíveis da vertical, de 0 a 100. Na concorrência a escala é invertida.
+- **Nota de cada critério:** posição percentual da cidade entre as elegíveis da vertical, de 0 a 100.
 - **Nota final:** soma das notas dos critérios multiplicadas pelos pesos, de 0 a 100.
-- **PIB per capita extremo:** valores acima do percentil 95 são limitados a ele antes de pontuar, para que cidades de royalties e de indústria pesada não dominem o topo.
+- **Escalas invertidas:** na estabilidade econômica, na concorrência e no ritmo de abertura, o valor menor recebe a nota maior.
+- **Ritmo de abertura pela população:** a variação é medida em unidades por 100 mil habitantes, e não em porcentagem, porque muitas cidades não tinham nenhuma unidade no primeiro ano.
 - **Dado ausente:** a cidade sem valor em um critério fica fora do ranking daquela vertical e aparece listada como "sem dado suficiente". Nenhum valor é inventado.
 - **Recorte por região ou estado:** as notas são calculadas uma vez, sobre o Brasil. O recorte só filtra a lista, então a nota de uma cidade é a mesma em qualquer recorte.
 
@@ -148,7 +160,6 @@ O Radar é um aplicativo de negócios, e não um painel técnico. Quem abre é u
 - Pesos ajustáveis pela pessoa na tela. Os pesos são fixos por vertical e ficam visíveis.
 - Vertical proposta livremente, fora das seis.
 - Concorrência além da contagem de unidades por atividade: porte da loja, rede ou independente, alvarás.
-- Renda das famílias. O PIB per capita é um substituto, com os limites descritos na seção 8.
 - Escolha de bairro ou de ponto comercial dentro da cidade.
 - Aluguel, logística e outras fontes que não sejam IBGE e Banco Central.
 - Previsões com modelos de machine learning.
@@ -173,7 +184,10 @@ O Radar é um aplicativo de negócios, e não um painel técnico. Quem abre é u
 | Valores ausentes | `"-"`, `"..."` e `"X"` no lugar de número | Converter na silver, pela regra de cada tabela |
 | Quebra de série da população | Estimativas até 2021 e de 2024 em diante têm bases diferentes, e 2022 é Censo | Nunca calcular crescimento atravessando a quebra |
 | Crescimento recente é estimado | Os anos depois do Censo 2022 são projeção do IBGE | Mostrar também o crescimento estrutural e dizer na tela qual é qual |
-| PIB per capita não é renda | Cidades industriais e de royalties têm PIB per capita muito acima da renda do morador | Teto no percentil 95 e aviso na tela |
+| PIB per capita não é renda | Cidades industriais e de royalties têm PIB per capita muito acima da renda do morador | A nota usa o rendimento domiciliar do Censo. O PIB per capita fica só na base de consulta |
+| Renda é de 2022 | O rendimento por município só sai no Censo, a cada dez anos | Dizer o ano na tela |
+| Oscilação usa PIB nominal | A variação anual inclui a inflação do ano | A inflação é a mesma para todas as cidades, então a comparação entre elas vale |
+| Ritmo de abertura tem leitura dupla | Muita abertura pode ser corrida de concorrentes ou mercado aquecido | Peso baixo (5) e as duas leituras ditas na tela |
 | Concorrência aproximada em duas verticais | O CEMPRE só chega à classe do CNAE. Clínica odontológica vem junto com consultório médico, e pet shop não tem classe própria | Usar a classe mais próxima, dar peso menor ao critério e marcar a medida como aproximada na tela |
 | Concorrência não mede porte | A contagem não distingue loja pequena de rede grande | Tratar como indicador de saturação, e não de participação de mercado |
 | Pesos são julgamento | Não há dado de resultado de lojas para calibrar os pesos | Deixar pesos e justificativas visíveis e fáceis de alterar (ficam em tabela, e não no código) |

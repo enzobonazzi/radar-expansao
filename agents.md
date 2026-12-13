@@ -28,7 +28,7 @@ Este arquivo vale para qualquer assistente de IA que trabalhe neste repositório
 - Tabelas e colunas: `snake_case`, em português, sem acento.
 - Dimensões: `dim_<entidade>`. Fatos: `fato_<assunto>`. Bronze: `<fonte>_raw`.
 - Chaves: `municipio_id` (7 dígitos IBGE), `uf_id` (2 dígitos), `regiao_id`, `vertical_id` (texto sem acento: `farmacia`, `academia`, `alimentacao`, `idiomas`, `odontologia`, `petshop`).
-- Critérios do ranking: `populacao`, `renda`, `crescimento_estrutural`, `crescimento_recente`, `concorrencia`.
+- Critérios do ranking: `populacao`, `renda`, `crescimento_estrutural`, `crescimento_recente`, `estabilidade_economica`, `concorrencia`, `ritmo_abertura`.
 - Arquivos Python: `snake_case.py`. Funções: verbo no infinitivo (`buscar_populacao`, `achatar_json`).
 - Constantes e variáveis de ambiente: `MAIUSCULAS_COM_UNDERLINE`.
 - Arquivos de prompts: `NN-etapa-assunto.md` (ex.: `01-planejamento-prd.md`).

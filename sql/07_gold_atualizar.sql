@@ -44,6 +44,21 @@ begin
           left join populacao_ano no_ano on no_ano.municipio_id = p.municipio_id and no_ano.ano = p.ano
           left join populacao_ano antes  on antes.municipio_id  = p.municipio_id and antes.ano  = p.ano - 1
           left join populacao_ano depois on depois.municipio_id = p.municipio_id and depois.ano = p.ano + 1
+    ), renda as (                 -- rendimento domiciliar per capita do Censo mais recente
+        select distinct on (municipio_id) municipio_id, ano, renda_domiciliar_per_capita
+          from silver.fato_renda_censo
+         where renda_domiciliar_per_capita is not null
+         order by municipio_id, ano desc
+    ), variacao_pib as (          -- variação do PIB nominal de um ano para o seguinte, em %
+        select a.municipio_id, a.ano, (a.pib_mil_reais / nullif(b.pib_mil_reais, 0) - 1) * 100 as variacao_pct
+          from silver.fato_pib a
+          join silver.fato_pib b on b.municipio_id = a.municipio_id and b.ano = a.ano - 1
+    ), oscilacao as (             -- desvio padrão das 10 últimas variações. Sem as 10, fica nulo
+        select municipio_id, stddev_samp(variacao_pct) as oscilacao_pib
+          from variacao_pib
+         where ano > (select max(ano) from silver.fato_pib where pib_mil_reais is not null) - 10
+         group by municipio_id
+        having count(variacao_pct) = 10
     ), media_uf as (
         select m.uf_id, sum(p.pib_mil_reais * 1000) / nullif(sum(p.populacao_pib), 0) as pib_per_capita_media_uf
           from pib_com_populacao p
@@ -54,7 +69,8 @@ begin
     insert into gold.indicadores_municipio
         (municipio_id, municipio, uf, regiao, populacao, ano_populacao, pib_mil_reais, ano_pib,
          populacao_pib, populacao_pib_interpolada, pib_per_capita, pib_per_capita_media_uf,
-         crescimento_estrutural_aa, crescimento_recente_aa)
+         crescimento_estrutural_aa, crescimento_recente_aa,
+         renda_domiciliar_per_capita, ano_renda, oscilacao_pib)
     select m.municipio_id, m.nome, e.sigla, r.nome,
            pr.populacao, pr.ano,
            p.pib_mil_reais, p.ano,
@@ -64,7 +80,8 @@ begin
            cc.taxa_aa_pct,
            case when pr.ano > 2022 and c.populacao > 0
                 then round(((power(pr.populacao::numeric / c.populacao, 1.0 / (pr.ano - 2022)) - 1) * 100)::numeric, 4)
-           end
+           end,
+           rd.renda_domiciliar_per_capita, rd.ano, round(o.oscilacao_pib, 2)
       from silver.dim_municipio m
       join silver.dim_estado e using (uf_id)
       join silver.dim_regiao r using (regiao_id)
@@ -72,6 +89,8 @@ begin
       left join censo c using (municipio_id)
       left join pib_com_populacao p using (municipio_id)
       left join media_uf mu using (uf_id)
+      left join renda rd using (municipio_id)
+      left join oscilacao o using (municipio_id)
       left join silver.fato_crescimento_censo cc on cc.municipio_id = m.municipio_id and cc.ano_final = 2022;
 
     -- 2. Contexto macro (perguntas 6, 7, 8 e 10) -----------------------------
@@ -133,44 +152,53 @@ begin
                max(peso_pct) filter (where criterio = 'renda')                  as peso_renda,
                max(peso_pct) filter (where criterio = 'crescimento_estrutural') as peso_estrutural,
                max(peso_pct) filter (where criterio = 'crescimento_recente')    as peso_recente,
-               max(peso_pct) filter (where criterio = 'concorrencia')           as peso_concorrencia
+               max(peso_pct) filter (where criterio = 'estabilidade_economica') as peso_estabilidade,
+               max(peso_pct) filter (where criterio = 'concorrencia')           as peso_concorrencia,
+               max(peso_pct) filter (where criterio = 'ritmo_abertura')         as peso_ritmo
           from gold.criterios_vertical
          group by vertical_id
-    ), unidades as (              -- ano mais recente do CEMPRE, por classe
-        select u.cnae_id, u.municipio_id, u.unidades
+    ), anos_cempre as (           -- primeiro e último ano do CEMPRE carregado
+        select min(ano) as ano_inicio, max(ano) as ano_atual from silver.fato_unidades_locais
+    ), unidades as (              -- unidades da classe nos dois anos
+        select u.cnae_id, u.municipio_id, a.ano_inicio, a.ano_atual,
+               max(u.unidades) filter (where u.ano = a.ano_atual)  as unidades_atual,
+               max(u.unidades) filter (where u.ano = a.ano_inicio) as unidades_inicio
           from silver.fato_unidades_locais u
-         where u.ano = (select max(ano) from silver.fato_unidades_locais)
+         cross join anos_cempre a
+         where u.ano in (a.ano_inicio, a.ano_atual)
+         group by u.cnae_id, u.municipio_id, a.ano_inicio, a.ano_atual
     ), elegiveis as (             -- porte mínimo da vertical e valor em todos os critérios
-        select v.vertical_id, i.municipio_id, i.uf, i.populacao, i.pib_per_capita,
-               i.crescimento_estrutural_aa, i.crescimento_recente_aa,
-               u.unidades * 100000.0 / i.populacao as concorrencia
+        select v.vertical_id, i.municipio_id, i.uf, i.populacao,
+               i.renda_domiciliar_per_capita as renda,
+               i.crescimento_estrutural_aa, i.crescimento_recente_aa, i.oscilacao_pib,
+               u.unidades_atual, u.unidades_inicio, u.ano_atual, u.ano_inicio,
+               u.unidades_atual * 100000.0 / i.populacao as concorrencia,
+               -- Pela população, e não em %, para não dividir por zero onde não havia unidade.
+               (u.unidades_atual - u.unidades_inicio) * 100000.0 / i.populacao as ritmo_abertura
           from silver.dim_vertical v
           join gold.indicadores_municipio i on i.populacao >= v.populacao_minima
           join unidades u on u.cnae_id = v.cnae_id and u.municipio_id = i.municipio_id
-         where i.pib_per_capita is not null
+         where i.renda_domiciliar_per_capita is not null
            and i.crescimento_estrutural_aa is not null
            and i.crescimento_recente_aa is not null
-           and u.unidades is not null
-    ), teto as (                  -- PIB per capita limitado ao percentil 95 dos elegíveis
-        select vertical_id, percentile_cont(0.95) within group (order by pib_per_capita) as p95
-          from elegiveis
-         group by vertical_id
-    ), valores as (
-        select e.*, least(e.pib_per_capita, t.p95::numeric) as renda
-          from elegiveis e
-          join teto t using (vertical_id)
+           and i.oscilacao_pib is not null
+           and u.unidades_atual is not null
+           and u.unidades_inicio is not null
     ), notas as (                 -- posição percentual entre os elegíveis, de 0 a 100
-        select v.*,
+        select e.*,
                percent_rank() over (partition by vertical_id order by populacao) * 100                 as nota_populacao,
                percent_rank() over (partition by vertical_id order by renda) * 100                     as nota_renda,
                percent_rank() over (partition by vertical_id order by crescimento_estrutural_aa) * 100 as nota_estrutural,
                percent_rank() over (partition by vertical_id order by crescimento_recente_aa) * 100    as nota_recente,
-               percent_rank() over (partition by vertical_id order by concorrencia desc) * 100         as nota_concorrencia
-          from valores v
+               percent_rank() over (partition by vertical_id order by oscilacao_pib desc) * 100        as nota_estabilidade,
+               percent_rank() over (partition by vertical_id order by concorrencia desc) * 100         as nota_concorrencia,
+               percent_rank() over (partition by vertical_id order by ritmo_abertura desc) * 100       as nota_ritmo
+          from elegiveis e
     ), final as (
         select n.*,
                (n.nota_populacao * p.peso_populacao + n.nota_renda * p.peso_renda + n.nota_estrutural * p.peso_estrutural
-                + n.nota_recente * p.peso_recente + n.nota_concorrencia * p.peso_concorrencia) / 100 as nota_final
+                + n.nota_recente * p.peso_recente + n.nota_estabilidade * p.peso_estabilidade
+                + n.nota_concorrencia * p.peso_concorrencia + n.nota_ritmo * p.peso_ritmo) / 100 as nota_final
           from notas n
           join pesos p using (vertical_id)
     )
@@ -179,13 +207,19 @@ begin
          valor_populacao, nota_populacao, valor_renda, nota_renda,
          valor_crescimento_estrutural, nota_crescimento_estrutural,
          valor_crescimento_recente, nota_crescimento_recente,
+         valor_estabilidade_economica, nota_estabilidade_economica,
          valor_concorrencia, nota_concorrencia,
+         valor_ritmo_abertura, nota_ritmo_abertura,
+         unidades_atual, unidades_inicio, ano_unidades_atual, ano_unidades_inicio,
          nota_final, posicao_brasil, posicao_uf)
     select vertical_id, municipio_id,
            populacao, round(nota_populacao::numeric, 1), round(renda, 2), round(nota_renda::numeric, 1),
            crescimento_estrutural_aa, round(nota_estrutural::numeric, 1),
            crescimento_recente_aa, round(nota_recente::numeric, 1),
+           oscilacao_pib, round(nota_estabilidade::numeric, 1),
            round(concorrencia, 1), round(nota_concorrencia::numeric, 1),
+           round(ritmo_abertura, 1), round(nota_ritmo::numeric, 1),
+           unidades_atual, unidades_inicio, ano_atual, ano_inicio,
            round(nota_final::numeric, 1),
            row_number() over (partition by vertical_id order by nota_final desc, populacao desc),
            row_number() over (partition by vertical_id, uf order by nota_final desc, populacao desc)

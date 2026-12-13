@@ -51,6 +51,7 @@ Base: `https://servicodados.ibge.gov.br`
 | População, Censo 2022 | `/api/v3/agregados/4714/periodos/2022/variaveis/93?localidades=N6[N3[{uf}]]` | Ponto de partida do crescimento recente. A variável 6318 traz a área, para densidade |
 | Crescimento Censo 2010 → 2022 | `/api/v3/agregados/4709/periodos/2022/variaveis/10605?localidades=N6[N3[{uf}]]` | Taxa de crescimento geométrico anual (%), limites de 2010 compatibilizados. Cobre 5.570 municípios, sem ausentes. A variável 5936 traz a variação absoluta |
 | PIB dos municípios (mil reais) | `/api/v3/agregados/5938/periodos/{anos}/variaveis/37?localidades=N6[N3[{uf}]]` | Último ano: 2023 (defasagem de 3 anos). Boa Esperança do Norte (MT) não tem PIB |
+| Renda, Censo 2022 | `/api/v3/agregados/10295/periodos/2022/variaveis/13431?localidades=N6[N3[{uf}]]&classificacao=2[6794]\|86[95251]\|58[95253]` | Rendimento nominal médio mensal domiciliar per capita, em R$. A classificação pede os totais de sexo, cor ou raça e idade, e é obrigatória. Cobre 5.570 municípios, sem ausentes. A variável 13534 traz a mediana (não carregada) |
 | IPCA mensal (Brasil) | `/api/v3/agregados/7060/periodos/{periodos}/variaveis/63?localidades=N1[all]&classificacao=315[7169]` | Série desde jan/2020. Para histórico maior, a tabela 1737 (não testada) |
 | Concorrência: unidades locais por CNAE (CEMPRE) | `/api/v3/agregados/9528/periodos/{anos}/variaveis/706?localidades=N6[N3[{uf}]]&classificacao=12762[{ids}]` | Anos 2022 a 2024. `{ids}` são as classes das seis verticais, separadas por vírgula, numa chamada só por UF (seção 2.3). A tabela 6450 cobre 2006 a 2021, mas **não se emenda** com a 9528, e não é carregada. `-` é zero pela convenção do IBGE |
 
@@ -125,6 +126,7 @@ Conjuntos e formato da chave:
 | `populacao_censo`, `area_censo` | 4714 / 93 e 6318 | idem |
 | `crescimento_censo` | 4709 / 10605 | idem |
 | `pib` | 5938 / 37 | idem |
+| `renda_censo` | 10295 / 13431 | idem, com `\|<classificação>` no fim |
 | `ipca` | 7060 / 63 | idem, com `\|<classificação>` no fim |
 | `unidades_locais` | 9528 / 706 | idem, com `\|<classificação>` no fim |
 | `selic`, `cambio` | SGS 432 e 10813 | `<conjunto>\|<data inicial>\|<data final>`, datas em `AAAA-MM-DD` |
@@ -152,6 +154,7 @@ Fatos
 | silver.fato_populacao | município + ano + origem | populacao (integer, nulo se ausente), origem (`estimativa` ou `censo`). A origem é necessária porque 2022 é Censo e as estimativas mudam de base entre 2021 e 2024 |
 | silver.fato_pib | município + ano | pib_mil_reais (numeric, nulo se ausente) |
 | silver.fato_crescimento_censo | município + ano_final (2022) | taxa_aa_pct (taxa geométrica anual Censo 2010 a 2022, agregado 4709 / 10605) |
+| silver.fato_renda_censo | município + ano (2022) | renda_domiciliar_per_capita (R$ por mês, agregado 10295 / 13431) |
 | silver.fato_unidades_locais | município + ano + cnae | unidades (integer: `-` vira 0, `X` e `...` viram nulo), cnae_id, serie (só `9528`). A descrição da classe fica em `dim_vertical` |
 | silver.fato_macro | indicador + data | indicador (`selic`, `cambio`, `ipca`), valor (numeric) |
 
@@ -166,15 +169,15 @@ Cada tabela silver guarda `bronze_id` de origem para rastreabilidade.
 | gold.ranking_expansao | 9 | vertical + município |
 | gold.criterios_vertical | 9 (a explicação de como o ranking foi calculado) | vertical + critério |
 
-`gold.indicadores_municipio`: municipio_id, municipio, uf, regiao, populacao, ano_populacao, pib_mil_reais, ano_pib, populacao_pib, populacao_pib_interpolada, pib_per_capita, pib_per_capita_media_uf, crescimento_estrutural_aa, crescimento_recente_aa, atualizado_em.
+`gold.indicadores_municipio`: municipio_id, municipio, uf, regiao, populacao, ano_populacao, pib_mil_reais, ano_pib, populacao_pib, populacao_pib_interpolada, pib_per_capita, pib_per_capita_media_uf, crescimento_estrutural_aa, crescimento_recente_aa, renda_domiciliar_per_capita, ano_renda, oscilacao_pib, atualizado_em.
 
 `gold.contexto_macro`: mes, selic_meta, selic_var_12m (pontos percentuais), cambio_medio, cambio_var_12m_pct, ipca_mensal, ipca_12m, sinal_momento (`favoravel`, `atencao` ou `cautela`), atualizado_em.
 
-`gold.criterios_vertical`: vertical_id, criterio (`populacao`, `renda`, `crescimento_estrutural`, `crescimento_recente`, `concorrencia`), peso_pct, sentido (`maior_melhor` ou `menor_melhor`), justificativa. Os pesos de cada vertical somam 100. É a única fonte dos pesos: a transformação lê daqui, e a tela também.
+`gold.criterios_vertical`: vertical_id, criterio (`populacao`, `renda`, `crescimento_estrutural`, `crescimento_recente`, `estabilidade_economica`, `concorrencia`, `ritmo_abertura`), peso_pct, sentido (`maior_melhor` ou `menor_melhor`), justificativa. Os pesos de cada vertical somam 100. É a única fonte dos pesos: a transformação lê daqui, e a tela também.
 
-`gold.ranking_expansao`: vertical_id, municipio_id, e para cada um dos cinco critérios o valor bruto (`valor_<criterio>`) e a nota de 0 a 100 (`nota_<criterio>`), mais nota_final, posicao_brasil, posicao_uf, atualizado_em. Só entram as cidades elegíveis da vertical. Com o porte mínimo de 50 mil habitantes são cerca de 700 cidades por vertical, e a tabela fica abaixo de 5.000 linhas.
+`gold.ranking_expansao`: vertical_id, municipio_id, e para cada um dos sete critérios o valor bruto (`valor_<criterio>`) e a nota de 0 a 100 (`nota_<criterio>`), mais unidades_atual, unidades_inicio, ano_unidades_atual e ano_unidades_inicio (para a tela dizer quantas unidades a cidade tinha e tem), nota_final, posicao_brasil, posicao_uf, atualizado_em. Só entram as cidades elegíveis da vertical. Com o porte mínimo de 50 mil habitantes são cerca de 700 cidades por vertical, e a tabela fica abaixo de 5.000 linhas.
 
-A concorrência por vertical fica só no ranking (`valor_concorrencia`, em unidades por 100 mil habitantes). Ela não entra em `indicadores_municipio`, que é igual para todas as verticais.
+A concorrência e o ritmo de abertura por vertical ficam só no ranking (`valor_concorrencia` e `valor_ritmo_abertura`, em unidades por 100 mil habitantes). Eles não entram em `indicadores_municipio`, que é igual para todas as verticais.
 
 ### 4.4 Operação (fora das camadas de dados)
 
@@ -188,7 +191,7 @@ Limite: se o banco estiver fora do ar, o próprio registro de falha não consegu
 
 ### 4.5 Dados de configuração
 
-`silver.dim_vertical` e `gold.criterios_vertical` não vêm de API. São carregadas por [sql/05_verticais.sql](sql/05_verticais.sql), com os valores do PRD. O arquivo é idempotente (atualiza as linhas existentes) e termina com uma trava: falha se os pesos de alguma vertical não somarem 100 ou se faltar algum dos cinco critérios.
+`silver.dim_vertical` e `gold.criterios_vertical` não vêm de API. São carregadas por [sql/05_verticais.sql](sql/05_verticais.sql), com os valores do PRD. O arquivo é idempotente (atualiza as linhas existentes) e termina com uma trava: falha se os pesos de alguma vertical não somarem 100 ou se faltar algum dos sete critérios.
 
 Para mudar um peso, altera-se o PRD e esse arquivo no mesmo commit, e roda-se o arquivo de novo.
 
@@ -199,7 +202,7 @@ A transformação é SQL dentro do banco, versionada em `sql/`. São duas funç�
 - `silver.atualizar()` ([sql/06_silver_atualizar.sql](sql/06_silver_atualizar.sql)): lê a bronze inteira e refaz as dimensões e os fatos, com `insert ... on conflict do update`.
 - `gold.atualizar()` ([sql/07_gold_atualizar.sql](sql/07_gold_atualizar.sql)): lê a silver, apaga e refaz `indicadores_municipio`, `contexto_macro` e `ranking_expansao`. Não toca em `criterios_vertical`, que é a entrada dos pesos.
 
-As duas são idempotentes e devolvem um JSON com a contagem de linhas de cada tabela. Reprocessar tudo a cada execução é viável porque a bronze é pequena: em 13/12/2026 as duas juntas levaram 9 segundos. O Python (`src/transformacao/atualizar.py`) e o n8n apenas chamam as funções.
+As duas são idempotentes e devolvem um JSON com a contagem de linhas de cada tabela. Reprocessar tudo a cada execução é viável porque a bronze é pequena: em 13/12/2026 as duas juntas levaram de 9 a 14 segundos. O Python (`src/transformacao/atualizar.py`) e o n8n apenas chamam as funções.
 
 Duas funções de apoio ficam no mesmo arquivo da silver: `silver.para_numero(texto)`, que converte o texto da API e devolve nulo para `-`, `...`, `X` e vazio, e `silver.achatar_ibge(conjunto)`, que devolve uma linha por localidade, período e valor. A segunda é `plpgsql` de propósito: como função SQL simples, o Postgres a fundia com a consulta de quem chamava, cada linha carregava o JSON inteiro da resposta até a ordenação, e a carga do CEMPRE estourou o espaço temporário do banco.
 
@@ -221,16 +224,20 @@ Duas funções de apoio ficam no mesmo arquivo da silver: `silver.para_numero(te
    - `crescimento_recente_aa`: taxa anual composta entre o Censo 2022 e a estimativa mais recente (baseada em estimativa do IBGE).
    - Nunca calcular crescimento atravessando a mudança de base das estimativas (de 2021 ou antes para 2024 ou depois): isso gera crescimento negativo e extremos irreais (mediana de -0,28% ao ano contra +0,72% a partir do Censo).
    - As duas janelas entram no ranking como critérios separados, cada uma com o próprio peso.
-4. Contexto macro: último valor do mês para a Selic, média mensal para o câmbio, IPCA já mensal e acumulado de 12 meses. Variações de 12 meses comparam o mês com o mesmo mês do ano anterior.
-5. Sinal de momento `[PROPOSTA]`: conta quantas condições valem no mês: `selic_var_12m > 0`, `ipca_12m > 4,5` e `cambio_var_12m_pct > 10`. Zero: `favoravel`. Uma: `atencao`. Duas ou três: `cautela`.
-6. Ranking por vertical `[PROPOSTA]`, calculado sobre o Brasil inteiro:
+4. Renda: `renda_domiciliar_per_capita` é o valor do Censo mais recente, sem cálculo. `ano_renda` guarda o ano.
+5. Oscilação do PIB (`oscilacao_pib`): variação percentual do PIB nominal de cada ano sobre o anterior, e depois o desvio padrão amostral das 10 últimas variações (2014 a 2023). Município sem as 10 variações fica nulo.
+6. Contexto macro: último valor do mês para a Selic, média mensal para o câmbio, IPCA já mensal e acumulado de 12 meses. Variações de 12 meses comparam o mês com o mesmo mês do ano anterior.
+7. Sinal de momento `[PROPOSTA]`: conta quantas condições valem no mês: `selic_var_12m > 0`, `ipca_12m > 4,5` e `cambio_var_12m_pct > 10`. Zero: `favoravel`. Uma: `atencao`. Duas ou três: `cautela`.
+8. Ranking por vertical, calculado sobre o Brasil inteiro:
    1. Elegíveis: municípios com `populacao >= populacao_minima` da vertical e com valor em todos os critérios.
    2. Concorrência: `unidades * 100000 / populacao`, com as unidades do ano mais recente do CEMPRE e a classe da vertical.
-   3. Renda: PIB per capita limitado ao percentil 95 dos elegíveis (a cauda chega a R$ 700 mil contra mediana de R$ 29 mil).
-   4. Nota de cada critério: posição percentual entre os elegíveis, de 0 a 100 (`percent_rank`). Na concorrência, a escala é invertida.
-   5. Nota final: soma de nota × peso, com os pesos lidos de `gold.criterios_vertical`.
-   6. `posicao_brasil` e `posicao_uf` pela nota final, com desempate pela população.
-7. Como as notas são relativas aos elegíveis da própria vertical, o crescimento já é comparado entre cidades de porte parecido, e não com o Brasil inteiro (a faixa de 100 a 500 mil habitantes cresce quase o dobro da mediana nacional).
+   3. Ritmo de abertura: `(unidades do último ano - unidades do primeiro ano) * 100000 / populacao`, com os anos extremos do CEMPRE carregado (hoje 2022 e 2024). É medido pela população, e não em porcentagem, porque muitas cidades não tinham unidade no primeiro ano.
+   4. Renda: `renda_domiciliar_per_capita`, sem teto. O teto no percentil 95 existia para conter o PIB per capita e deixou de ser necessário.
+   5. Estabilidade econômica: `oscilacao_pib`.
+   6. Nota de cada critério: posição percentual entre os elegíveis, de 0 a 100 (`percent_rank`). Na estabilidade, na concorrência e no ritmo de abertura a escala é invertida: o valor menor recebe a nota maior.
+   7. Nota final: soma de nota × peso, com os sete pesos lidos de `gold.criterios_vertical`.
+   8. `posicao_brasil` e `posicao_uf` pela nota final, com desempate pela população.
+9. Como as notas são relativas aos elegíveis da própria vertical, o crescimento já é comparado entre cidades de porte parecido, e não com o Brasil inteiro (a faixa de 100 a 500 mil habitantes cresce quase o dobro da mediana nacional).
 
 ### 5.3 O que a tela calcula
 
@@ -306,17 +313,18 @@ Observação de ambiente: em máquinas Windows com o Controle de Aplicativo Inte
 
 ## 9. Hospedagem e capacidade
 
-Situação do Supabase em 13/12/2026, com as três camadas carregadas: 68 MB usados de 500 MB (14%). Nenhuma pausa por inatividade desde 19/11/2026.
+Situação do Supabase em 13/12/2026, com as três camadas carregadas: 92 MB usados de 500 MB (18%). Eram 68 MB depois da primeira transformação: cada execução de `silver.atualizar()` regrava todas as linhas, e o espaço das versões antigas fica reservado para as próximas gravações, sem crescer a cada vez na mesma proporção. Acompanhar esse número nas primeiras execuções semanais. Nenhuma pausa por inatividade desde 19/11/2026.
 
 | Tabela | Linhas | Tamanho |
 | --- | --- | --- |
-| bronze (as duas tabelas) | 171 lotes | cerca de 4 MB |
-| silver.fato_populacao | 128.132 | 21 MB |
-| silver.fato_pib | 122.540 | 16 MB |
-| silver.fato_unidades_locais | 100.260 | 10 MB |
-| silver.fato_macro | 16.694 | 1,6 MB |
-| gold.indicadores_municipio | 5.571 | 0,9 MB |
-| gold.ranking_expansao | 3.424 | menos de 1 MB |
+| bronze (as duas tabelas) | 198 lotes | cerca de 4 MB |
+| silver.fato_populacao | 128.132 | 28 MB |
+| silver.fato_pib | 122.540 | 20 MB |
+| silver.fato_unidades_locais | 100.260 | 19 MB |
+| silver.fato_macro | 16.694 | 3 MB |
+| silver.fato_renda_censo | 5.570 | 0,5 MB |
+| gold.indicadores_municipio | 5.571 | 1,8 MB |
+| gold.ranking_expansao | 3.424 | 1,6 MB |
 | gold.contexto_macro | 324 | menos de 1 MB |
 
 Parte do tamanho de `fato_populacao` e `fato_pib` é espaço deixado por uma primeira tentativa de transformação que falhou e foi desfeita. O Postgres reaproveita esse espaço nas próximas gravações.

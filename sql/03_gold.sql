@@ -18,6 +18,9 @@ create table if not exists gold.indicadores_municipio (
     pib_per_capita_media_uf    numeric,            -- PIB da UF / população da UF, mesmo ano
     crescimento_estrutural_aa  numeric,            -- Censo 2010 a 2022, % ao ano (contagem)
     crescimento_recente_aa     numeric,            -- Censo 2022 a estimativa mais recente, % ao ano
+    renda_domiciliar_per_capita numeric,           -- Censo, R$ por mês: a renda de quem mora na cidade
+    ano_renda                  smallint,
+    oscilacao_pib              numeric,            -- desvio padrão das 10 últimas variações anuais do PIB, em pontos percentuais
     atualizado_em              timestamptz not null default now()
 );
 
@@ -39,7 +42,8 @@ create table if not exists gold.contexto_macro (
 create table if not exists gold.criterios_vertical (
     vertical_id    text    not null references silver.dim_vertical (vertical_id),
     criterio       text    not null check (criterio in
-                       ('populacao', 'renda', 'crescimento_estrutural', 'crescimento_recente', 'concorrencia')),
+                       ('populacao', 'renda', 'crescimento_estrutural', 'crescimento_recente',
+                        'estabilidade_economica', 'concorrencia', 'ritmo_abertura')),
     peso_pct       numeric not null check (peso_pct >= 0 and peso_pct <= 100),
     sentido        text    not null check (sentido in ('maior_melhor', 'menor_melhor')),
     justificativa  text    not null,
@@ -53,7 +57,7 @@ create table if not exists gold.ranking_expansao (
     municipio_id                   integer not null references silver.dim_municipio (municipio_id),
     valor_populacao                numeric,
     nota_populacao                 numeric,
-    valor_renda                    numeric,        -- PIB per capita, com teto no percentil 95
+    valor_renda                    numeric,        -- rendimento domiciliar per capita do Censo, R$ por mês
     nota_renda                     numeric,
     valor_crescimento_estrutural   numeric,        -- % ao ano
     nota_crescimento_estrutural    numeric,
@@ -61,6 +65,14 @@ create table if not exists gold.ranking_expansao (
     nota_crescimento_recente       numeric,
     valor_concorrencia             numeric,        -- unidades por 100 mil habitantes
     nota_concorrencia              numeric,        -- escala invertida: menos unidades, nota maior
+    valor_estabilidade_economica   numeric,        -- oscilação do PIB em 10 anos, em pontos percentuais
+    nota_estabilidade_economica    numeric,        -- escala invertida: menos oscilação, nota maior
+    valor_ritmo_abertura           numeric,        -- unidades abertas (ou fechadas) por 100 mil habitantes no período do CEMPRE
+    nota_ritmo_abertura            numeric,        -- escala invertida: menos abertura, nota maior
+    unidades_atual                 integer,        -- unidades da atividade no ano mais recente do CEMPRE
+    unidades_inicio                integer,        -- unidades no primeiro ano do CEMPRE
+    ano_unidades_atual             smallint,
+    ano_unidades_inicio            smallint,
     nota_final                     numeric not null,
     posicao_brasil                 integer not null,
     posicao_uf                     integer not null,
@@ -76,3 +88,21 @@ alter table gold.contexto_macro add column if not exists selic_var_12m numeric;
 alter table gold.contexto_macro add column if not exists cambio_var_12m_pct numeric;
 alter table gold.contexto_macro add column if not exists sinal_momento text
     check (sinal_momento in ('favoravel', 'atencao', 'cautela'));
+
+-- Ajuste de bancos criados com cinco critérios (antes da renda do Censo, da estabilidade
+-- econômica e do ritmo de abertura).
+alter table gold.indicadores_municipio add column if not exists renda_domiciliar_per_capita numeric;
+alter table gold.indicadores_municipio add column if not exists ano_renda smallint;
+alter table gold.indicadores_municipio add column if not exists oscilacao_pib numeric;
+alter table gold.ranking_expansao add column if not exists valor_estabilidade_economica numeric;
+alter table gold.ranking_expansao add column if not exists nota_estabilidade_economica numeric;
+alter table gold.ranking_expansao add column if not exists valor_ritmo_abertura numeric;
+alter table gold.ranking_expansao add column if not exists nota_ritmo_abertura numeric;
+alter table gold.ranking_expansao add column if not exists unidades_atual integer;
+alter table gold.ranking_expansao add column if not exists unidades_inicio integer;
+alter table gold.ranking_expansao add column if not exists ano_unidades_atual smallint;
+alter table gold.ranking_expansao add column if not exists ano_unidades_inicio smallint;
+alter table gold.criterios_vertical drop constraint if exists criterios_vertical_criterio_check;
+alter table gold.criterios_vertical add constraint criterios_vertical_criterio_check check (criterio in
+    ('populacao', 'renda', 'crescimento_estrutural', 'crescimento_recente',
+     'estabilidade_economica', 'concorrencia', 'ritmo_abertura'));
