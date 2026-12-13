@@ -19,8 +19,8 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 | 3. Bronze | Concluída | Carga inicial em `src/ingestao/`, rodada no Supabase em 13/12/2026, sem falhas pendentes. A bronze tem 228 lotes, contando os 2 da primeira atualização pelo n8n |
 | 4. Silver | Concluída | `silver.atualizar()` em `sql/06`, rodada em 13/12/2026. Nenhum fato sem `bronze_id` válido |
 | 5. Gold | Concluída | `gold.atualizar()` em `sql/07`, rodada em 13/12/2026, com o ranking das seis verticais em sete critérios |
-| 6. n8n | Parcial | Ping registrado e atualização semanal publicados. A semanal rodou uma vez, manual, com sucesso (execução 95657). Falta o print de uma execução |
-| 7. Streamlit | Parcial | App em `src/app/main.py`, publicado no Streamlit Cloud: ramo e recorte, 5 cidades com motivos e observações, cálculo da nota, consulta por cidade e cenário econômico. Layout responsivo. Link: <https://radar-expansao-xperiun.streamlit.app/> |
+| 6. n8n | Parcial | Ping registrado e atualização semanal publicados. A de atualização rodou seis vezes em 13/12/2026, em modo manual: cinco com sucesso e uma com erro registrado, por falha da API do Banco Central. Falta o print de uma execução agendada |
+| 7. Streamlit | Parcial | App em `src/app/main.py`, publicado no Streamlit Cloud: ramo e recorte, até 5 cidades com motivos e observações, cálculo da nota, consulta por cidade e cenário econômico. Layout responsivo. Link: <https://radar-expansao-xperiun.streamlit.app/> |
 | 8. GitHub e README | Parcial | README revisado, com prints e link do app. Falta o print do n8n |
 | Apresentação (6 slides) | Rascunho | Em `entrega/Radar de Expansão.pptx`. Falta a revisão de quem conduz o projeto |
 
@@ -50,6 +50,7 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: teste de idempotência do workflow do n8n (três execuções no mesmo dia, sem registro duplicado) e agendamento passado para diário durante a avaliação.
 - 13/12/2026: revisão externa da entrega, em [docs/avaliacao.md](docs/avaliacao.md). Corrigidos os pontos técnicos: a gold só troca de ano de referência com as 27 UFs completas, a bronze recusa resposta vazia ou fora do formato (no Python e no n8n), a renda não recua para o Censo anterior, a consulta por cidade ganhou busca, todas as cidades e o PIB total, e o ritmo de abertura passou a ser descrito como variação líquida.
 - 13/12/2026: revisão de UX em [docs/revisao-ui-ux.md](docs/revisao-ui-ux.md). Aplicado: ramo e recorte acima das abas, comparação dos pesos dos seis ramos, leitura do momento por ramo com os gatilhos da regra, gráficos lado a lado em cartões com datas em português, abas com nomes curtos e prints do README refeitos. O `.mcp.json` passou a ser ignorado pelo git.
+- 13/12/2026: segunda rodada de revisões ([docs/reavaliacao.md](docs/reavaliacao.md) e [docs/revisao-ui-ux.md](docs/revisao-ui-ux.md)). Corrigidos: o print de recomendação do README, que tinha sido salvo em branco; a validação da bronze, que agora confere os períodos pedidos; a cobertura por classe do CNAE na gold; e a aba de cidades, que passou a seguir o recorte do topo.
 
 ## Situação do banco em 13/12/2026
 

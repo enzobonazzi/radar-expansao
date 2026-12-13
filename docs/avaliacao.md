@@ -1,5 +1,7 @@
 # Radar de Expansão | Parecer de entrega
 
+> **[Segunda revisão de b0f407f](reavaliacao.md)**. O parecer abaixo preserva o diagnóstico da primeira rodada.
+
 13/12/2026 · Revisão de `4c2b24d` · [README](../README.md) · [PRD](../prd.md) · [Especificação](../spec.md)
 
 **Recomendo fechar três pendências antes da entrega.** Exibir o PIB total e permitir consultar qualquer município, anexar o print de sucesso do n8n e disponibilizar o pitch. A arquitetura já sustenta uma demonstração com dados reais. O maior risco operacional é recalcular o ranking nacional com apenas parte das UFs atualizadas.

@@ -14,3 +14,9 @@ Três agentes dividiram os pareceres por etapa. O agente principal conferiu o Gi
 ## O que eu ajustei
 
 Revisão do autor pendente. As recomendações ainda não foram aplicadas ao produto.
+
+## Segunda rodada em 13/12/2026
+
+> repita a revisão, verifique se ficou OK
+
+Após as correções até b0f407f, o Codex repetiu a revisão com três agentes, testes do Streamlit e consultas somente leitura. A [segunda avaliação](../docs/reavaliacao.md) registra os resultados e as pendências. Não foram aplicadas novas mudanças ao produto nesta rodada.

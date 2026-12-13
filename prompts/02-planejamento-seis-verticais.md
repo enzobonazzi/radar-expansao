@@ -169,3 +169,16 @@ A IA leu [docs/revisao-ui-ux.md](../docs/revisao-ui-ux.md), feita por outra ferr
 
 ### O que foi ajustado
 Os seis textos de leitura do momento por ramo foram escritos pela IA, com conhecimento geral, e ficaram em tabela. Precisam da revisão de quem conduz o projeto.
+
+## 14. Segunda rodada de revisões
+
+### Prompt
+> Pedi pra ele reavaliar, seguem as analises [...] O UI/UX, é seu amigo antigravity que está analisando, segue o segundo parecer
+
+### O que a IA entregou
+A IA tratou os pontos das duas reavaliações. Na bronze, a validação passou a conferir se cada período pedido veio na resposta. Na gold, o ano das unidades locais só vale com as 27 UFs em todas as classes. Na tela, a aba de cidades passou a seguir o recorte do topo, o ano foi para o título das colunas e os textos ganharam singular e plural.
+
+### O que foi ajustado
+A revisão achou um erro da própria IA: o print de recomendação do README tinha sido salvo em branco, porque a IA copiou a captura sem abrir a imagem. A IA refez o print e passou a abrir cada imagem antes de copiar.
+
+Os dois casos de validação que a revisão reproduziu (um devolvia nulo, o outro era aceito) estavam errados na versão da IA e foram corrigidos com teste.

@@ -44,22 +44,64 @@ create unique index if not exists ux_bcb_raw_chave_lote  on bronze.bcb_raw  (cha
 create index if not exists ix_ibge_raw_conjunto on bronze.ibge_raw (conjunto, ingerido_em desc);
 create index if not exists ix_bcb_raw_conjunto  on bronze.bcb_raw  (conjunto, ingerido_em desc);
 
--- Diz se uma resposta pode ser gravada como lote. Uma resposta vazia ou fora do formato
--- (um HTTP 200 com lista vazia ou com um objeto de erro) não pode ocupar a chave do lote:
--- se ocupasse, o lote seria dado como coberto e nunca mais seria buscado.
--- Quem grava (o Python e o n8n) chama esta função antes. Ela não olha os valores.
-create or replace function bronze.resposta_valida(p_conjunto text, p_resposta jsonb)
+-- Diz se uma resposta pode ser gravada como lote. Uma resposta vazia, fora do formato ou
+-- incompleta (um HTTP 200 com lista vazia, com um objeto de erro ou sem um dos períodos
+-- pedidos) não pode ocupar a chave do lote: se ocupasse, o lote seria dado como coberto e
+-- nunca mais seria buscado. Quem grava (o Python e o n8n) chama esta função antes.
+-- Ela confere a estrutura e a presença dos períodos. Não olha os valores.
+--   - BCB: lista não vazia, em que todo item tem data e valor.
+--   - Localidades: lista não vazia, com id.
+--   - Agregados do IBGE: pelo menos uma série, toda série com localidade e com dado, e cada
+--     período pedido no endpoint (.../periodos/2022|2023/variaveis/...) presente em alguma série.
+drop function if exists bronze.resposta_valida(text, jsonb);
+
+create or replace function bronze.resposta_valida(p_conjunto text, p_resposta jsonb, p_endpoint text default null)
 returns boolean
-language sql
+language plpgsql
 immutable
 as $$
-    select case
-        when p_resposta is null or jsonb_typeof(p_resposta) <> 'array' then false
-        when jsonb_array_length(p_resposta) = 0 then false
-        when p_conjunto in ('selic', 'cambio') then (p_resposta -> 0) ? 'data' and (p_resposta -> 0) ? 'valor'
-        when p_conjunto like 'localidades\_%' then (p_resposta -> 0) ? 'id'
-        when jsonb_typeof(p_resposta #> '{0,resultados,0,series}') <> 'array' then false
-        else jsonb_array_length(p_resposta #> '{0,resultados,0,series}') > 0
-    end
-$$;
+declare
+    v_series jsonb;
+    v_pedidos text[];
+begin
+    if p_resposta is null or jsonb_typeof(p_resposta) <> 'array' or jsonb_array_length(p_resposta) = 0 then
+        return false;
+    end if;
 
+    if p_conjunto in ('selic', 'cambio') then
+        return not exists (select 1 from jsonb_array_elements(p_resposta) e
+                            where jsonb_typeof(e) <> 'object' or not (e ? 'data') or not (e ? 'valor'));
+    end if;
+
+    if p_conjunto like 'localidades\_%' then
+        return not exists (select 1 from jsonb_array_elements(p_resposta) e
+                            where jsonb_typeof(e) <> 'object' or not (e ? 'id'));
+    end if;
+
+    -- Agregados: junta as séries de todos os resultados da resposta.
+    select jsonb_agg(s) into v_series
+      from jsonb_array_elements(p_resposta) v
+     cross join lateral jsonb_array_elements(case when jsonb_typeof(v -> 'resultados') = 'array' then v -> 'resultados' else '[]'::jsonb end) r
+     cross join lateral jsonb_array_elements(case when jsonb_typeof(r -> 'series') = 'array' then r -> 'series' else '[]'::jsonb end) s;
+
+    if v_series is null then
+        return false;
+    end if;
+
+    if exists (select 1 from jsonb_array_elements(v_series) s
+                where (s #>> '{localidade,id}') is null
+                   or jsonb_typeof(s -> 'serie') <> 'object'
+                   or s -> 'serie' = '{}'::jsonb) then
+        return false;
+    end if;
+
+    v_pedidos := string_to_array(substring(p_endpoint from '/periodos/([^/]+)/variaveis'), '|');
+    if v_pedidos is not null and exists (
+        select 1 from unnest(v_pedidos) pedido
+         where not exists (select 1 from jsonb_array_elements(v_series) s where (s -> 'serie') ? pedido)) then
+        return false;
+    end if;
+
+    return true;
+end;
+$$;

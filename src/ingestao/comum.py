@@ -78,10 +78,10 @@ def gravar_na_bronze(conexao, lote, resposta):
     """
     tabela = TABELAS_BRONZE[lote.fonte]
     with conexao.cursor() as cursor:
-        cursor.execute("select bronze.resposta_valida(%s, %s)", (lote.conjunto, Jsonb(resposta)))
+        cursor.execute("select bronze.resposta_valida(%s, %s, %s)", (lote.conjunto, Jsonb(resposta), lote.endpoint))
         if not cursor.fetchone()[0]:
             conexao.rollback()
-            raise ErroDeBusca(f"{lote.chave_lote[:80]}: resposta vazia ou fora do formato esperado")
+            raise ErroDeBusca(f"{lote.chave_lote[:80]}: resposta vazia, fora do formato ou sem um dos períodos pedidos")
         cursor.execute(
             f"""insert into {tabela} (conjunto, chave_lote, endpoint, parametros, resposta)
                 values (%s, %s, %s, %s, %s)

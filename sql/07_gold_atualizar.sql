@@ -12,6 +12,7 @@ as $$
 declare
     resumo jsonb;
     v_ufs integer;
+    v_classes integer;
     v_ano_populacao smallint;      -- anos de referência: o mais recente que cobre todas as UFs
     v_ano_pib smallint;
     v_ano_renda smallint;
@@ -24,6 +25,7 @@ begin
     -- completo, em vez de comparar cidades de anos diferentes ou tirar do ranking as UFs
     -- que ainda não chegaram.
     select count(*) into v_ufs from silver.dim_estado;
+    select count(*) into v_classes from silver.dim_vertical;
 
     select max(ano) into v_ano_populacao from (
         select f.ano from silver.fato_populacao f join silver.dim_municipio m using (municipio_id)
@@ -40,10 +42,15 @@ begin
          where f.renda_domiciliar_per_capita is not null
          group by f.ano having count(distinct m.uf_id) = v_ufs) x;
 
+    -- No CEMPRE o ano só vale com todas as UFs em todas as classes das verticais: sem isso,
+    -- um ano novo poderia entrar com uma vertical inteira faltando.
+    -- Com um ano só, o ritmo de abertura é zero para todas as cidades e não muda a ordem.
     select max(ano), min(ano) into v_ano_unidades, v_ano_unidades_inicio from (
-        select f.ano from silver.fato_unidades_locais f join silver.dim_municipio m using (municipio_id)
+        select f.ano from silver.fato_unidades_locais f
+          join silver.dim_municipio m using (municipio_id)
+          join silver.dim_vertical v using (cnae_id)
          where f.unidades is not null
-         group by f.ano having count(distinct m.uf_id) = v_ufs) x;
+         group by f.ano having count(distinct (m.uf_id, f.cnae_id)) = v_ufs * v_classes) x;
 
     -- 1. Indicadores por município (perguntas 1 a 5) -------------------------
 

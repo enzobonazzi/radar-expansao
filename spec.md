@@ -27,7 +27,7 @@
                                              │
                                              ▼
                                    src/app (Streamlit Cloud):
-                                   vertical + recorte → 5 cidades
+                                   vertical + recorte → até 5 cidades
 ```
 
 Divisão de responsabilidades:
@@ -135,7 +135,7 @@ Conjuntos e formato da chave:
 
 Exemplo: `pib|N6[N3[31]]|2002|2003|...|2023` na carga inicial e `pib|N6[N3[31]]|2024` quando o n8n buscar só o ano novo.
 
-Antes de gravar, quem grava chama `bronze.resposta_valida(conjunto, resposta)`, definida em `sql/01_schemas_bronze.sql`. Ela recusa resposta que não seja uma lista, lista vazia, série do BCB sem `data` e `valor` e agregado do IBGE sem nenhuma série. Sem isso, um HTTP 200 com lista vazia ocuparia a chave do lote e o período nunca mais seria buscado. A função não olha os valores, e o que é aceito é gravado sem mudança. O lote recusado conta como falha e é buscado de novo na execução seguinte.
+Antes de gravar, quem grava chama `bronze.resposta_valida(conjunto, resposta, endpoint)`, definida em `sql/01_schemas_bronze.sql`. Ela sempre devolve verdadeiro ou falso. Recusa resposta que não seja uma lista, lista vazia, série do BCB com algum item sem `data` ou `valor`, e agregado do IBGE sem nenhuma série, com série sem localidade ou sem dado, ou em que falte um dos períodos pedidos no endpoint (`.../periodos/2022|2023/variaveis/...`). Sem isso, um HTTP 200 com lista vazia ocuparia a chave do lote e o período nunca mais seria buscado. A função não olha os valores, e o que é aceito é gravado sem mudança. O lote recusado conta como falha e é buscado de novo na execução seguinte.
 
 Quem grava usa `insert ... on conflict (chave_lote) do nothing`. Um período pode aparecer em mais de um lote (por exemplo, numa nova carga completa): a silver fica com o valor do lote ingerido por último.
 
@@ -162,7 +162,7 @@ Fatos
 | silver.fato_unidades_locais | município + ano + cnae | unidades (integer: `-` vira 0, `X` e `...` viram nulo), cnae_id, serie (só `9528`). A descrição da classe fica em `dim_vertical` |
 | silver.fato_macro | indicador + data | indicador (`selic`, `cambio`, `ipca`), valor (numeric) |
 
-Cada tabela silver guarda `bronze_id` de origem para rastreabilidade.
+Cada fato da silver guarda o `bronze_id` de origem, para rastreabilidade. As dimensões não guardam: vêm do lote de localidades mais recente.
 
 ### 4.3 Gold
 
@@ -224,7 +224,7 @@ Duas funções de apoio ficam no mesmo arquivo da silver: `silver.para_numero(te
 
 ### 5.2 Silver para gold
 
-0. Ano de referência: população estimada, PIB, renda do Censo e unidades locais usam o ano mais recente em que **todas as UFs** têm dado. Se a atualização trouxer um ano novo para parte das UFs (uma falhou, ou o IBGE publicou aos poucos), a gold continua no ano anterior, que está completo. Sem isso, o ano máximo global tiraria do ranking as UFs atrasadas e mudaria a nota de todas as outras. Município sem dado no ano de referência fica sem o indicador, e não recebe o de um ano anterior (a renda de 2022 não é trocada pela de 2010). `gold.atualizar()` devolve os anos usados em `anos_referencia`.
+0. Ano de referência: população estimada, PIB, renda do Censo e unidades locais usam o ano mais recente em que **todas as UFs** têm dado. Nas unidades locais a exigência é maior: todas as UFs em todas as classes das verticais, para um ano novo não entrar com uma vertical inteira faltando. Se só houver um ano de unidades, o ritmo de abertura é zero para todas as cidades e não muda a ordem do ranking. Se a atualização trouxer um ano novo para parte das UFs (uma falhou, ou o IBGE publicou aos poucos), a gold continua no ano anterior, que está completo. Sem isso, o ano máximo global tiraria do ranking as UFs atrasadas e mudaria a nota de todas as outras. Município sem dado no ano de referência fica sem o indicador, e não recebe o de um ano anterior (a renda de 2022 não é trocada pela de 2010). `gold.atualizar()` devolve os anos usados em `anos_referencia`.
 1. PIB per capita = `pib_mil_reais * 1000 / populacao`, no ano de PIB mais recente (2023). Como não existe estimativa de população para 2023, a população desse ano é a média geométrica entre o Censo 2022 e a estimativa de 2024. A coluna `populacao_pib_interpolada` marca o caso, para o valor não ser confundido com estimativa oficial do IBGE.
 2. `pib_per_capita_media_uf`: PIB somado da UF dividido pela população somada da UF, no mesmo ano. Serve à pergunta 4 do PRD.
 3. Crescimento em duas janelas, guardadas em colunas separadas:
@@ -258,7 +258,7 @@ O que a tela decide, só para apresentar:
 - **Observações:** avisos de que a cidade foge do padrão, iguais para todos os ramos. Não mudam a nota nem tiram a cidade da lista. Aparecem quando: um critério de peso 20 ou mais tem nota abaixo de 40; a estabilidade econômica ou o ritmo de abertura têm nota abaixo de 10 (as 10% piores); ou a renda real caiu entre os dois Censos. Os três limites são constantes no topo de `src/app/main.py`.
 - **Sinal de momento:** o último mês que tem sinal. O mês corrente fica sem sinal até sair o IPCA. O cartão mostra os três gatilhos da regra, a leitura do ramo escolhido (`leitura_momento`, da gold) e se a inflação de 12 meses está acima ou abaixo da de três meses antes.
 - **Ramo e recorte:** ficam acima das abas e valem para a tela inteira. A aba de cálculo mostra os pesos do ramo escolhido e os dos seis ramos lado a lado.
-- **Consulta por cidade:** ordenações e filtros sobre `gold.indicadores_municipio` (perguntas 1 a 4) e a contagem, por região, dos municípios com PIB per capita acima da média do próprio estado (pergunta 5).
+- **Consulta por cidade:** usa o recorte escolhido no topo e mostra todos os municípios dele, inclusive os abaixo do porte mínimo. São ordenações e filtros sobre `gold.indicadores_municipio` (perguntas 1 a 4) e a contagem, por região, dos municípios com PIB per capita acima da média do próprio estado (pergunta 5).
 - **Rótulos:** os nomes dos critérios e os textos do sinal ficam no código da tela. Pesos, justificativas, portes e avisos vêm da gold.
 
 ## 6. Carga de dados novos (incremental)
@@ -374,6 +374,8 @@ Testes de aceite de 13/12/2026, depois da revisão em [docs/avaliacao.md](docs/a
 
 - **Atualização parcial:** numa transação desfeita no fim, foram inseridos PIB de 2024 e unidades de 2025 para 26 UFs. Os anos de referência ficaram em 2023 e 2024 e o ranking saiu idêntico ao anterior, linha por linha. Com a 27ª UF no PIB, o ano de referência passou para 2024.
 - **Resposta inválida:** `bronze.resposta_valida` recusou lista vazia, objeto de erro, agregado sem séries e resposta de erro do BCB, e aceitou os dois formatos corretos. Os 228 lotes que já estavam na bronze são válidos.
+- **Segunda rodada, depois de [docs/reavaliacao.md](docs/reavaliacao.md):** a validação passou a recusar os dois casos que a revisão reproduziu (item vazio, que devolvia nulo, e série sem dados, que era aceita) e o caso de dois períodos pedidos com um só devolvido. Na gold, com unidades de 2025 para as 27 UFs em só 5 das 6 classes, o ano de referência ficou em 2024 e o ranking saiu idêntico. Com a sexta classe, passou para 2025. Os 228 lotes já gravados passam na regra nova.
+- **Falha real da API:** na execução 95761 do n8n a API do Banco Central não respondeu nas três tentativas. O workflow registrou `erro` com os dois lotes na lista de falhas, e a execução seguinte (95763) passou.
 - **IPCA:** `uv run python -m exploracao.comparar_ipca` compara os lotes das tabelas 7060 e 1737 na bronze. Nos 83 meses em comum (jan/2020 a nov/2026), nenhum valor difere.
 
 A carga inicial levou cerca de 11 minutos, 8 deles no IBGE. O restante foi espera por uma instabilidade da API do BCB, que exigiu rodar a carga três vezes. Sem a instabilidade, o BCB leva segundos.

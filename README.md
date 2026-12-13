@@ -2,7 +2,7 @@
 
 App publicado: <https://radar-expansao-xperiun.streamlit.app/>
 
-Pipeline de dados (bronze, silver, gold) que cruza IBGE e Banco Central para indicar em quais municípios uma rede deve abrir as próximas unidades. A pessoa escolhe o tipo de negócio e recebe 5 cidades recomendadas, com a justificativa de cada uma. Projeto Integrador 2 da Xperiun.
+Pipeline de dados (bronze, silver, gold) que cruza IBGE e Banco Central para indicar em quais municípios uma rede deve abrir as próximas unidades. A pessoa escolhe o tipo de negócio e recebe até 5 cidades recomendadas, com a justificativa de cada uma. Projeto Integrador 2 da Xperiun.
 
 Status: as três camadas estão carregadas, a atualização semanal roda sozinha pelo n8n e o dashboard está pronto. O que falta para a entrega está em [PROGRESSO.md](PROGRESSO.md).
 
@@ -44,7 +44,7 @@ silver  modelo estrela: dim_regiao, dim_estado, dim_municipio, dim_calendario, d
       ▼
 gold    indicadores_municipio, contexto_macro, criterios_vertical, ranking_expansao e verticais
       ▼
-Streamlit (Streamlit Cloud): vertical + recorte → 5 cidades com justificativa
+Streamlit (Streamlit Cloud): vertical + recorte → até 5 cidades com justificativa
 
 ops     log_execucoes: registro das execuções
 n8n     busca os períodos novos toda semana e faz o ping diário contra a pausa do banco
@@ -70,7 +70,7 @@ O relatório completo está em [docs/exploracao-apis.md](docs/exploracao-apis.md
 - Link público: <https://radar-expansao-xperiun.streamlit.app/>
 - Código em [src/app/main.py](src/app/main.py). A tela só lê a gold.
 
-A pessoa escolhe o ramo e o recorte (Brasil, região ou estado) e recebe cinco cidades, cada uma com a nota, os três motivos mais fortes e a nota em cada um dos sete critérios. Quando a cidade foge do padrão em algum ponto (renda baixa num ramo que depende de renda, economia instável, concorrentes abrindo rápido), o cartão traz uma observação. O sinal de momento econômico fica no topo, com os três gatilhos da regra e o que eles significam para o ramo escolhido. A tela se ajusta a celular e a monitores grandes.
+A pessoa escolhe o ramo e o recorte (Brasil, região ou estado) e recebe até cinco cidades, cada uma com a nota, os três motivos mais fortes e a nota em cada um dos sete critérios. Quando a cidade foge do padrão em algum ponto (renda baixa num ramo que depende de renda, economia instável, concorrentes abrindo rápido), o cartão traz uma observação. O sinal de momento econômico fica no topo, com os três gatilhos da regra e o que eles significam para o ramo escolhido. A tela se ajusta a celular e a monitores grandes.
 
 ![Recomendação](docs/img/app-recomendacao.png)
 
@@ -149,9 +149,9 @@ O n8n roda numa VPS própria. Há três workflows publicados, exportados em [n8n
 - `radar-expansao-ping-registrado`: todo dia às 06:05 consulta o Supabase, para evitar a pausa do plano gratuito por inatividade, e grava `sucesso` ou `erro` em `ops.log_execucoes`.
 - `radar-expansao-ping-diario`: versão anterior do ping, sem registro, às 06:00.
 
-Duas proteções evitam que uma atualização pela metade estrague o resultado. A bronze recusa resposta vazia ou fora do formato, então o lote é buscado de novo na execução seguinte. E a gold só passa a usar um ano novo quando as 27 UFs já têm dado nele.
+Duas proteções evitam que uma atualização pela metade estrague o resultado. A bronze recusa resposta vazia, fora do formato ou sem um dos períodos pedidos, então o lote é buscado de novo na execução seguinte. E a gold só passa a usar um ano novo quando as 27 UFs já têm dado nele (no cadastro de empresas, as 27 UFs em todas as classes).
 
-Buscar só o que é novo evita esgotar o limite de armazenamento. Em 13/12/2026 a atualização rodou três vezes seguidas. A primeira gravou 2 lotes, e as outras duas não gravaram nada, porque o banco recusa um lote com a mesma chave. Nenhuma tabela das três camadas ficou com registro duplicado. Falta o print de uma execução.
+Buscar só o que é novo evita esgotar o limite de armazenamento. Em 13/12/2026 a atualização rodou seis vezes. A primeira gravou 2 lotes, e quatro não gravaram nada, porque o banco recusa um lote com a mesma chave. Uma terminou com erro registrado no log, porque a API do Banco Central não respondeu: a seguinte, um minuto depois, passou. Nenhuma tabela das três camadas ficou com registro duplicado. Falta o print de uma execução.
 
 ## Como eu usei IA neste projeto
 
