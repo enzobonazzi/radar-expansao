@@ -47,10 +47,10 @@ ESTILO = """
 .stApp { background: #f4f6f9; }
 [data-testid="stToolbar"], [data-testid="stDecoration"], footer, #MainMenu { display: none !important; }
 header[data-testid="stHeader"] { background: transparent; height: 0; }
-.block-container { max-width: 1180px; padding-top: 1.5rem; padding-bottom: 3rem; }
+.block-container { max-width: 1680px; width: 100%; padding: 1.5rem clamp(0.75rem, 3vw, 3rem) 3rem; }
 .topo { background: linear-gradient(120deg, #0f2742 0%, #173a63 100%); border-radius: 16px; padding: 28px 32px; color: #fff; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
 .topo .marca { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; font-weight: 600; }
-.topo h1 { font-size: 34px; font-weight: 700; margin: 4px 0 6px; padding: 0; color: #fff; }
+.topo h1 { font-size: clamp(24px, 2.4vw, 38px); font-weight: 700; margin: 4px 0 6px; padding: 0; color: #fff; }
 .topo p { margin: 0; font-size: 15px; opacity: .85; max-width: 560px; }
 .topo .atualizado { font-size: 12px; opacity: .75; text-align: right; line-height: 1.5; }
 .momento { background: #fff; border: 1px solid #e3e7ee; border-left: 5px solid var(--cor); border-radius: 14px; padding: 18px 22px; display: flex; gap: 28px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
@@ -76,8 +76,7 @@ header[data-testid="stHeader"] { background: transparent; height: 0; }
 .cidade-nota .de { font-size: 14px; color: #5b6472; margin-left: 2px; }
 .trilho { height: 6px; background: #e9edf2; border-radius: 999px; overflow: hidden; margin-top: 8px; }
 .trilho i { display: block; height: 100%; background: #257de0; border-radius: 999px; }
-.cidade-corpo { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px; margin-top: 18px; }
-@media (max-width: 820px) { .cidade-corpo { grid-template-columns: 1fr; } }
+.cidade-corpo { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(18px, 3vw, 56px); margin-top: 18px; }
 .cidade-corpo h4, .obs h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #5b6472; font-weight: 600; margin: 0 0 10px; padding: 0; }
 .motivo { display: flex; gap: 10px; margin-bottom: 10px; font-size: 14.5px; line-height: 1.45; color: #191919; }
 .motivo::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #257de0; margin-top: 8px; flex: none; }
@@ -93,6 +92,28 @@ header[data-testid="stHeader"] { background: transparent; height: 0; }
 .obs div:last-child { margin-bottom: 0; }
 .nota-rodape { color: #5b6472; font-size: 13px; margin: 6px 0 14px; }
 .stTabs [data-baseweb="tab"] { font-size: 15px; font-weight: 600; }
+@media (max-width: 900px) {
+  .cidade-corpo { grid-template-columns: minmax(0, 1fr); }
+  .topo { padding: 22px 20px; align-items: flex-start; }
+  .topo .atualizado { text-align: left; }
+}
+@media (max-width: 640px) {
+  .momento { padding: 16px; gap: 14px 10px; }
+  .momento .sinal { flex: 1 1 100%; }
+  .kpi { flex: 1 1 30%; min-width: 0; }
+  .kpi .valor { font-size: 19px; }
+  .kpi .rotulo { font-size: 10.5px; }
+  .kpi .delta { font-size: 11px; padding: 2px 6px; }
+  [class*="st-key-cidade"] { padding: 16px 14px !important; }
+  .cidade-topo { flex-wrap: wrap; gap: 12px; }
+  .posicao { width: 38px; height: 38px; font-size: 17px; }
+  .cidade-nome .nome { font-size: 20px; }
+  .cidade-nota { flex: 1 1 100%; text-align: left; }
+  .crit { grid-template-columns: minmax(0, 1fr) 84px 28px; }
+  .crit > span:first-child { white-space: normal; }
+  .crit small { display: block; margin-left: 0; }
+  .stTabs [data-baseweb="tab"] { font-size: 13.5px; }
+}
 </style>
 """
 
