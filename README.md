@@ -1,5 +1,7 @@
 # Radar de Expansão
 
+App publicado: <https://radar-expansao-xperiun.streamlit.app/>
+
 Pipeline de dados (bronze, silver, gold) que cruza IBGE e Banco Central para indicar em quais municípios uma rede deve abrir as próximas unidades. A pessoa escolhe o tipo de negócio e recebe 5 cidades recomendadas, com a justificativa de cada uma. Projeto Integrador 2 da Xperiun.
 
 Status: as três camadas estão carregadas, a atualização semanal roda sozinha pelo n8n e o dashboard está pronto. O que falta para a entrega está em [PROGRESSO.md](PROGRESSO.md).
@@ -65,7 +67,7 @@ O relatório completo está em [docs/exploracao-apis.md](docs/exploracao-apis.md
 
 ## Dashboard
 
-- Link público: a publicar no Streamlit Cloud.
+- Link público: <https://radar-expansao-xperiun.streamlit.app/>
 - Código em [src/app/main.py](src/app/main.py). A tela só lê a gold.
 
 A pessoa escolhe o ramo e o recorte (Brasil, região ou estado) e recebe cinco cidades, cada uma com a nota, os três motivos mais fortes e a nota em cada um dos sete critérios. Quando a cidade foge do padrão em algum ponto (renda baixa num ramo que depende de renda, economia instável, concorrentes abrindo rápido), o cartão traz uma observação. O sinal de momento econômico fica no topo. A tela se ajusta a celular e a monitores grandes.

@@ -20,8 +20,8 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 | 4. Silver | Concluída | `silver.atualizar()` em `sql/06`, rodada em 13/12/2026. Nenhum fato sem `bronze_id` válido |
 | 5. Gold | Concluída | `gold.atualizar()` em `sql/07`, rodada em 13/12/2026, com o ranking das seis verticais em sete critérios |
 | 6. n8n | Parcial | Ping registrado e atualização semanal publicados. A semanal rodou uma vez, manual, com sucesso (execução 95657). Falta o print de uma execução |
-| 7. Streamlit | Parcial | App em `src/app/main.py`, publicado no Streamlit Cloud: ramo e recorte, 5 cidades com motivos e observações, cálculo da nota, consulta por cidade e cenário econômico. Layout responsivo. Falta o link no README |
-| 8. GitHub e README | Parcial | README revisado, com prints do app. Faltam o link do app e o print do n8n |
+| 7. Streamlit | Parcial | App em `src/app/main.py`, publicado no Streamlit Cloud: ramo e recorte, 5 cidades com motivos e observações, cálculo da nota, consulta por cidade e cenário econômico. Layout responsivo. Link: <https://radar-expansao-xperiun.streamlit.app/> |
+| 8. GitHub e README | Parcial | README revisado, com prints e link do app. Falta o print do n8n |
 | Apresentação (6 slides) | Rascunho | Seis slides rascunhados pela IA, no formato pedido. Falta a revisão de quem conduz o projeto |
 
 ## O que já foi feito
@@ -113,7 +113,6 @@ O ranking roda e os números batem com a exploração de novembro (mediana do PI
 
 ## O que falta para a entrega
 
-1. Colocar o link público do app no README (o app está publicado no Streamlit Cloud).
 2. Tirar o print de uma execução bem-sucedida do workflow semanal no n8n e incluir no README. A primeira execução agendada é em 14/12/2026, às 06:30.
 3. Revisar os registros de `prompts/`, que foram rascunhados pela IA.
 4. Revisar os 6 slides da apresentação.
