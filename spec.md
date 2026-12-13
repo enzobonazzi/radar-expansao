@@ -251,7 +251,8 @@ A tela não transforma dado. Ela filtra `gold.ranking_expansao` pela vertical e 
 
 O que a tela decide, só para apresentar:
 
-- **Motivos de cada cidade:** os três critérios com maior nota × peso. O ponto de atenção é o critério de menor nota entre os de peso 10 ou mais, e só aparece se a nota for menor que 50.
+- **Motivos de cada cidade:** os três critérios com maior nota × peso.
+- **Observações:** avisos de que a cidade foge do padrão, iguais para todos os ramos. Não mudam a nota nem tiram a cidade da lista. Aparecem quando: um critério de peso 20 ou mais tem nota abaixo de 40; a estabilidade econômica ou o ritmo de abertura têm nota abaixo de 10 (as 10% piores); ou a renda real caiu entre os dois Censos. Os três limites são constantes no topo de `src/app/main.py`.
 - **Sinal de momento:** o último mês que tem sinal. O mês corrente fica sem sinal até sair o IPCA.
 - **Consulta por cidade:** ordenações e filtros sobre `gold.indicadores_municipio` (perguntas 1 a 4) e a contagem, por região, dos municípios com PIB per capita acima da média do próprio estado (pergunta 5).
 - **Rótulos:** os nomes dos critérios e os textos do sinal ficam no código da tela. Pesos, justificativas, portes e avisos vêm da gold.

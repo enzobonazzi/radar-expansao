@@ -141,6 +141,7 @@ O Radar é um aplicativo de negócios, e não um painel técnico. Quem abre é u
 
 - **Entrada:** a pessoa escolhe o ramo de negócio e, se quiser, a região ou o estado.
 - **Resposta principal:** as 5 cidades recomendadas, cada uma com a nota e os motivos em frases curtas.
+- **Observações:** quando uma cidade recomendada foge do padrão em algum ponto (renda baixa num ramo que depende de renda, economia instável, concorrentes abrindo rápido, renda que perdeu poder de compra), a tela avisa no cartão da cidade. A cidade continua na lista: quem decide é a pessoa.
 - **Leituras prontas:** além dos números, a tela diz o que eles significam para aquele ramo. Por exemplo: "poucas academias para o tamanho da cidade" ou "o dólar subiu 12% em 12 meses, o que encarece equipamento importado".
 - **Momento:** o sinal de favorável, atenção ou cautela aparece junto da recomendação.
 - **Confiança no dado:** a tela mostra a data da última atualização, o ano de cada indicador e os avisos de medida aproximada. A atualização é automática e semanal.

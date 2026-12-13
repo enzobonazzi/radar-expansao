@@ -29,6 +29,11 @@ CRITERIOS = {
     "concorrencia": "Concorrência",
     "ritmo_abertura": "Ritmo de abertura",
 }
+# Quando a tela avisa que a cidade foge do padrão. Vale para qualquer ramo.
+PESO_IMPORTANTE = 20      # critério com esse peso ou mais é central para o ramo
+NOTA_BAIXA = 40           # nota abaixo disso num critério central vira observação
+NOTA_EXTREMA = 10         # entre as 10% piores das cidades avaliadas
+
 SINAIS = {
     "favoravel": ("✅", "Momento favorável", "Nenhum dos três indicadores pesa contra abrir agora."),
     "atencao": ("⚠️", "Momento de atenção", "Um dos três indicadores pesa contra. Vale rever o custo do investimento."),
@@ -113,6 +118,27 @@ def frase(criterio, cidade):
             f"e são {numero(cidade['unidades_atual'])} em {int(cidade['ano_unidades_atual'])}. Abriu menos que {nota}% das cidades avaliadas.")
 
 
+def observacoes(cidade, pesos):
+    """Pontos em que a cidade foge do padrão. Não mudam a nota: só avisam quem lê."""
+    avisos = []
+    for criterio, rotulo in CRITERIOS.items():
+        peso, nota = pesos.get(criterio, 0), cidade[f"nota_{criterio}"]
+        if peso >= PESO_IMPORTANTE and nota < NOTA_BAIXA:
+            avisos.append(f"**{rotulo} abaixo do esperado para o ramo.** O critério pesa {numero(peso)}% na nota e a cidade supera "
+                          f"só {numero(nota)}% das avaliadas. Ela entrou na lista pelos outros critérios.")
+    if cidade["nota_estabilidade_economica"] < NOTA_EXTREMA:
+        avisos.append(f"**Economia instável.** O PIB oscila {numero(cidade['valor_estabilidade_economica'], 1)} pontos de um ano para o outro, "
+                      "entre as 10% que mais oscilam. Costuma indicar dependência de um setor só.")
+    if cidade["nota_ritmo_abertura"] < NOTA_EXTREMA:
+        avisos.append(f"**Concorrentes abrindo rápido.** Eram {numero(cidade['unidades_inicio'])} estabelecimentos do ramo em "
+                      f"{int(cidade['ano_unidades_inicio'])} e são {numero(cidade['unidades_atual'])} em {int(cidade['ano_unidades_atual'])}, "
+                      "entre as 10% que mais abriram. Pode ser mercado aquecido ou corrida de concorrentes.")
+    if pd.notna(cidade["renda_variacao_real_pct"]) and cidade["renda_variacao_real_pct"] < 0:
+        avisos.append(f"**Renda perdeu poder de compra.** Entre {int(cidade['ano_renda_anterior'])} e {int(cidade['ano_renda'])} a renda por pessoa "
+                      f"variou {com_sinal(cidade['renda_variacao_real_pct'])}% já descontada a inflação.")
+    return avisos
+
+
 # Blocos da tela --------------------------------------------------------------------
 
 def mostrar_momento(macro):
@@ -134,8 +160,6 @@ def mostrar_momento(macro):
 def mostrar_cidade(posicao, cidade, pesos):
     contribuicao = {c: cidade[f"nota_{c}"] * pesos.get(c, 0) for c in CRITERIOS}
     fortes = sorted(contribuicao, key=contribuicao.get, reverse=True)[:3]
-    relevantes = [c for c in CRITERIOS if pesos.get(c, 0) >= 10 and c not in fortes]
-    fraco = min(relevantes, key=lambda c: cidade[f"nota_{c}"]) if relevantes else None
 
     with st.container(border=True):
         titulo, nota = st.columns([4, 1])
@@ -145,16 +169,18 @@ def mostrar_cidade(posicao, cidade, pesos):
         st.markdown("**Por que foi recomendada**")
         for criterio in fortes:
             st.markdown("- " + frase(criterio, cidade))
-        if fraco and cidade[f"nota_{fraco}"] < 50:
-            st.markdown("**Ponto de atenção**")
-            st.markdown("- " + frase(fraco, cidade))
+        avisos = observacoes(cidade, pesos)
+        if avisos:
+            st.markdown("**Observações**")
+            for aviso in avisos:
+                st.markdown("- ⚠️ " + aviso)
         with st.expander("Ver todos os critérios e a evolução da renda"):
             linhas = pd.DataFrame({
                 "Critério": [CRITERIOS[c] for c in CRITERIOS],
                 "Peso (%)": [pesos.get(c, 0) for c in CRITERIOS],
                 "Nota (0 a 100)": [cidade[f"nota_{c}"] for c in CRITERIOS],
             })
-            st.dataframe(linhas, hide_index=True, use_container_width=True, column_config={
+            st.dataframe(linhas, hide_index=True, width="stretch", column_config={
                 "Nota (0 a 100)": st.column_config.ProgressColumn(format="%.0f", min_value=0, max_value=100),
                 "Peso (%)": st.column_config.NumberColumn(format="%d"),
             })
@@ -182,7 +208,7 @@ def grafico_linha(dados, coluna, titulo, sufixo, casas):
         xaxis=dict(showgrid=False, linecolor=CINZA_GRADE, tickfont=dict(color=CINZA_TEXTO)),
         yaxis=dict(gridcolor=CINZA_GRADE, zeroline=False, ticksuffix=sufixo, tickfont=dict(color=CINZA_TEXTO)),
     )
-    st.plotly_chart(figura, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(figura, width="stretch", config={"displayModeBar": False})
 
 
 def aba_recomendacao(ranking, verticais, criterios, municipios):
@@ -223,7 +249,7 @@ def aba_calculo(vertical, criterios):
         "Peso (%)": do_ramo["peso_pct"].values,
         "O que conta a favor": ["Valor maior" if s == "maior_melhor" else "Valor menor" for s in do_ramo["sentido"]],
         "Por que esse peso": do_ramo["justificativa"].values,
-    }), hide_index=True, use_container_width=True, column_config={"Peso (%)": st.column_config.NumberColumn(format="%d")})
+    }), hide_index=True, width="stretch", column_config={"Peso (%)": st.column_config.NumberColumn(format="%d")})
     st.markdown(
         "- **Fontes:** IBGE (população, Censo, PIB, cadastro de empresas) e Banco Central (Selic e dólar).\n"
         "- **Renda:** rendimento domiciliar por pessoa do Censo 2022. Só existe nos Censos.\n"
@@ -259,7 +285,7 @@ def aba_cidades(municipios):
     st.dataframe(dados[[
         "municipio", "uf", "regiao", "populacao", "crescimento_estrutural_aa", "crescimento_recente_aa",
         "pib_per_capita", "pib_per_capita_media_uf", "renda_domiciliar_per_capita", "renda_variacao_real_pct",
-    ]], hide_index=True, use_container_width=True, column_config={
+    ]], hide_index=True, width="stretch", column_config={
         "municipio": "Cidade", "uf": "UF", "regiao": "Região",
         "populacao": st.column_config.NumberColumn("População", format="localized"),
         "crescimento_estrutural_aa": st.column_config.NumberColumn("Cresc. 2010-2022 (% a.a.)", format="%.2f"),
@@ -280,7 +306,7 @@ def aba_cidades(municipios):
     ))
     figura.update_layout(height=260, margin=dict(l=10, r=40, t=10, b=10), plot_bgcolor="#ffffff", paper_bgcolor="#ffffff", bargap=0.45,
                          xaxis=dict(visible=False), yaxis=dict(tickfont=dict(color="#191919")))
-    st.plotly_chart(figura, use_container_width=True, config={"displayModeBar": False})
+    st.plotly_chart(figura, width="stretch", config={"displayModeBar": False})
 
 
 def aba_cenario(macro):
