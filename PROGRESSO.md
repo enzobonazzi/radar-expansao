@@ -22,7 +22,7 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 | 6. n8n | Parcial | Ping registrado e atualização semanal publicados. A semanal rodou uma vez, manual, com sucesso (execução 95657). Falta o print de uma execução |
 | 7. Streamlit | Parcial | App em `src/app/main.py`, publicado no Streamlit Cloud: ramo e recorte, 5 cidades com motivos e observações, cálculo da nota, consulta por cidade e cenário econômico. Layout responsivo. Link: <https://radar-expansao-xperiun.streamlit.app/> |
 | 8. GitHub e README | Parcial | README revisado, com prints e link do app. Falta o print do n8n |
-| Apresentação (6 slides) | Rascunho | Seis slides rascunhados pela IA, no formato pedido. Falta a revisão de quem conduz o projeto |
+| Apresentação (6 slides) | Rascunho | Em `entrega/Radar de Expansão.pptx`. Falta a revisão de quem conduz o projeto |
 
 ## O que já foi feito
 
@@ -49,6 +49,7 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: dashboard em Streamlit escrito e conferido no navegador. Prints em `docs/img/`.
 - 13/12/2026: teste de idempotência do workflow do n8n (três execuções no mesmo dia, sem registro duplicado) e agendamento passado para diário durante a avaliação.
 - 13/12/2026: revisão externa da entrega, em [docs/avaliacao.md](docs/avaliacao.md). Corrigidos os pontos técnicos: a gold só troca de ano de referência com as 27 UFs completas, a bronze recusa resposta vazia ou fora do formato (no Python e no n8n), a renda não recua para o Censo anterior, a consulta por cidade ganhou busca, todas as cidades e o PIB total, e o ritmo de abertura passou a ser descrito como variação líquida.
+- 13/12/2026: revisão de UX em [docs/revisao-ui-ux.md](docs/revisao-ui-ux.md). Aplicado: ramo e recorte acima das abas, comparação dos pesos dos seis ramos, leitura do momento por ramo com os gatilhos da regra, gráficos lado a lado em cartões com datas em português, abas com nomes curtos e prints do README refeitos. O `.mcp.json` passou a ser ignorado pelo git.
 
 ## Situação do banco em 13/12/2026
 
@@ -108,7 +109,6 @@ O ranking roda e os números batem com a exploração de novembro (mediana do PI
 
 ## Decisões pendentes
 
-- [ ] Versionar ou ignorar o `.mcp.json` (configuração do servidor MCP do Supabase, sem senha).
 - [ ] Ativar RLS nas tabelas das camadas (defesa extra, hoje a chave pública não tem acesso aos schemas).
 - [ ] Desativar o workflow `radar-expansao-ping-diario`, já coberto pelo registrado.
 - [ ] Limpar as 4 linhas de teste de `ops.log_execucoes` (ids 1 a 4).
@@ -118,7 +118,7 @@ O ranking roda e os números batem com a exploração de novembro (mediana do PI
 2. Tirar o print de uma execução bem-sucedida do workflow de atualização no n8n e incluir no README. Ele roda todo dia às 06:30.
 6. Depois da avaliação, voltar o agendamento do workflow para semanal.
 3. Revisar os registros de `prompts/`, que foram rascunhados pela IA.
-4. Revisar os 6 slides da apresentação e colocar o arquivo ou o link no repositório.
+4. Revisar os 6 slides da apresentação, que estão em `entrega/`.
 7. Pontos da revisão externa ainda abertos: contar na silver as linhas rejeitadas por código de município desconhecido, validar a instalação do zero num banco isolado e registrar um teste de leitura da tela em 30 segundos com uma pessoa de fora.
 5. Trocar a senha do banco e atualizá-la no `.env`, na credencial do n8n e no Secret do Streamlit.
 

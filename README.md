@@ -70,15 +70,19 @@ O relatório completo está em [docs/exploracao-apis.md](docs/exploracao-apis.md
 - Link público: <https://radar-expansao-xperiun.streamlit.app/>
 - Código em [src/app/main.py](src/app/main.py). A tela só lê a gold.
 
-A pessoa escolhe o ramo e o recorte (Brasil, região ou estado) e recebe cinco cidades, cada uma com a nota, os três motivos mais fortes e a nota em cada um dos sete critérios. Quando a cidade foge do padrão em algum ponto (renda baixa num ramo que depende de renda, economia instável, concorrentes abrindo rápido), o cartão traz uma observação. O sinal de momento econômico fica no topo. A tela se ajusta a celular e a monitores grandes.
+A pessoa escolhe o ramo e o recorte (Brasil, região ou estado) e recebe cinco cidades, cada uma com a nota, os três motivos mais fortes e a nota em cada um dos sete critérios. Quando a cidade foge do padrão em algum ponto (renda baixa num ramo que depende de renda, economia instável, concorrentes abrindo rápido), o cartão traz uma observação. O sinal de momento econômico fica no topo, com os três gatilhos da regra e o que eles significam para o ramo escolhido. A tela se ajusta a celular e a monitores grandes.
 
 ![Recomendação](docs/img/app-recomendacao.png)
 
-As outras abas mostram como a nota é calculada, com os pesos e a justificativa de cada um, os indicadores de qualquer município (com busca pelo nome, PIB total e PIB per capita) e a evolução da Selic, da inflação e do dólar desde 2000.
+O ramo e o recorte ficam acima das abas e valem para a tela inteira. As outras abas mostram como a nota é calculada, com os pesos e a justificativa de cada um e a comparação dos pesos dos seis ramos, os indicadores de qualquer município (com busca pelo nome, PIB total e PIB per capita) e a evolução da Selic, da inflação e do dólar desde 2000.
 
 ![Cenário econômico](docs/img/app-cenario.png)
 
 Para publicar no Streamlit Cloud: apontar o app para `src/app/main.py` e cadastrar `DATABASE_URL` nos Secrets, com a mesma string do `.env`.
+
+## Apresentação
+
+Os seis slides do pitch estão em [entrega/Radar de Expansão.pptx](entrega/Radar%20de%20Expans%C3%A3o.pptx).
 
 ## Como rodar
 
@@ -131,7 +135,8 @@ uv run streamlit run src/app/main.py
 │   └── app/            Streamlit
 ├── n8n/                workflows exportados (.json)
 ├── exploracao/         scripts descartáveis de análise e teste de carga
-└── docs/               relatório de exploração, comparativo de verticais, prints
+├── entrega/            apresentação (6 slides)
+└── docs/               relatório de exploração, comparativo de verticais, revisões e prints
 
 Fora do git: desafio/ e datacast/ (material do curso), .env e .venv/
 ```

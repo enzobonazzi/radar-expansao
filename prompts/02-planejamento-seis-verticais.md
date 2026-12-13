@@ -158,3 +158,14 @@ A IA leu o parecer em [docs/avaliacao.md](../docs/avaliacao.md), feito por outra
 
 ### O que foi ajustado
 A revisão cruzada foi ideia da pessoa. A IA concordou com os dois riscos principais e os reproduziu em simulação antes de corrigir. Ficaram abertos, por escolha da IA, a contagem de linhas rejeitadas na silver, a instalação do zero num banco isolado e o teste de leitura da tela com uma pessoa de fora.
+
+## 13. Ajustes depois da revisão de UX
+
+### Prompt
+> e adicionei mais uma revisão, de UX/UI. dá uma olhada, na pasta docs
+
+### O que a IA entregou
+A IA leu [docs/revisao-ui-ux.md](../docs/revisao-ui-ux.md), feita por outra ferramenta sobre uma versão anterior da tela. Parte dos pontos já estava resolvida. Aplicou o resto: ramo e recorte acima das abas, comparação dos pesos dos seis ramos, gatilhos da regra e leitura do ramo no cartão de momento, gráficos em cartões lado a lado com datas em português, frase do ritmo de abertura como saldo e nomes de aba mais curtos.
+
+### O que foi ajustado
+Os seis textos de leitura do momento por ramo foram escritos pela IA, com conhecimento geral, e ficaram em tabela. Precisam da revisão de quem conduz o projeto.

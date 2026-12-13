@@ -120,5 +120,5 @@ alter table gold.criterios_vertical add constraint criterios_vertical_criterio_c
 -- Pergunta 9: as verticais que a tela oferece. É uma visão de silver.dim_vertical, para a
 -- tela ler só a gold.
 create or replace view gold.verticais as
-select vertical_id, nome, cnae_codigo, cnae_descricao, concorrencia_precisao, populacao_minima, observacao
+select vertical_id, nome, cnae_codigo, cnae_descricao, concorrencia_precisao, populacao_minima, observacao, leitura_momento
   from silver.dim_vertical;

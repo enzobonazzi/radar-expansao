@@ -135,7 +135,7 @@ Justificativas:
 
 O contexto macro não entra na nota das cidades. Ele aparece como um sinal separado, que responde à pergunta 10. O podcast chama isso de "fator quando": a melhor cidade não compensa um momento ruim.
 
-O sinal olha três coisas nos últimos 12 meses: se a Selic subiu, se o IPCA acumulado está acima de 4,5% e se o dólar subiu mais de 10%. Nenhuma: momento favorável. Uma: atenção. Duas ou três: cautela. A tela mostra o sinal, os três números e o que eles significam para a vertical escolhida (por exemplo, o dólar pesa mais em academias e clínicas, que dependem de equipamento importado).
+O sinal olha três coisas nos últimos 12 meses: se a Selic subiu, se o IPCA acumulado está acima de 4,5% e se o dólar subiu mais de 10%. Nenhuma: momento favorável. Uma: atenção. Duas ou três: cautela. A tela mostra o sinal, os três números, os gatilhos da regra e o que eles significam para a vertical escolhida (por exemplo, o dólar pesa mais em academias e clínicas, que dependem de equipamento importado). Essa leitura é um texto por vertical, guardado em tabela, e não entra em cálculo nenhum.
 
 ### 5.6 A tela
 

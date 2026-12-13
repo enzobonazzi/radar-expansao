@@ -32,6 +32,19 @@ on conflict (vertical_id) do update set
     populacao_minima = excluded.populacao_minima,
     observacao = excluded.observacao;
 
+-- O que o momento econômico significa para cada ramo. É texto de leitura para a tela:
+-- não entra em nenhum cálculo.
+update silver.dim_vertical v set leitura_momento = t.leitura
+  from (values
+    ('farmacia', 'Remédio é necessidade básica, então a procura resiste a juros altos. A inflação pesa mais, porque aperta uma margem que já é pequena.'),
+    ('academia', 'Equipamento de academia costuma ser importado: o dólar pesa no custo de montar a unidade. Mensalidade é gasto opcional, e inflação alta tira alunos.'),
+    ('alimentacao', 'A inflação pesa dos dois lados: encarece os insumos e reduz as refeições fora de casa. Os juros pesam no custo de montar a cozinha.'),
+    ('idiomas', 'Curso de idiomas é gasto opcional e de longo prazo: inflação alta adia matrículas. O dólar pesa pouco, e os juros pesam na obra da escola.'),
+    ('odontologia', 'Cadeiras e aparelhos costumam ser importados: o dólar pesa no custo da clínica. Tratamento particular é parcelado, e juros altos encarecem a parcela.'),
+    ('petshop', 'Parte das rações e dos medicamentos acompanha o dólar. O gasto com animal de estimação é opcional e sente a inflação alta.')
+  ) as t (vertical_id, leitura)
+ where v.vertical_id = t.vertical_id;
+
 insert into gold.criterios_vertical (vertical_id, criterio, peso_pct, sentido, justificativa)
 values
     ('farmacia', 'populacao', 30, 'maior_melhor', 'Remédio é necessidade básica e a margem é apertada: o resultado vem do volume de clientes.'),

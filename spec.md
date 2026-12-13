@@ -149,7 +149,7 @@ Dimensões
 | silver.dim_estado | uf_id | sigla, nome, regiao_id |
 | silver.dim_municipio | municipio_id (7 dígitos IBGE) | nome, uf_id, area_km2 (Censo 2022) |
 | silver.dim_calendario | data | ano, mes, trimestre |
-| silver.dim_vertical | vertical_id (texto, ex.: `farmacia`) | nome, cnae_id, cnae_codigo, cnae_descricao, concorrencia_precisao (`exata` ou `aproximada`), populacao_minima, observacao |
+| silver.dim_vertical | vertical_id (texto, ex.: `farmacia`) | nome, cnae_id, cnae_codigo, cnae_descricao, concorrencia_precisao (`exata` ou `aproximada`), populacao_minima, observacao, leitura_momento (texto: o que juros, inflação e dólar significam para o ramo) |
 
 Fatos
 
@@ -182,7 +182,7 @@ Cada tabela silver guarda `bronze_id` de origem para rastreabilidade.
 
 `gold.ranking_expansao`: vertical_id, municipio_id, e para cada um dos sete critérios o valor bruto (`valor_<criterio>`) e a nota de 0 a 100 (`nota_<criterio>`), mais unidades_atual, unidades_inicio, ano_unidades_atual e ano_unidades_inicio (para a tela dizer quantas unidades a cidade tinha e tem), nota_final, posicao_brasil, posicao_uf, atualizado_em. Só entram as cidades elegíveis da vertical. Com o porte mínimo de 50 mil habitantes são cerca de 700 cidades por vertical, e a tabela fica abaixo de 5.000 linhas.
 
-`gold.verticais` é uma visão de `silver.dim_vertical` (nome, classe do CNAE, precisão da concorrência, porte mínimo e observação). Existe para a tela ler só a gold.
+`gold.verticais` é uma visão de `silver.dim_vertical` (nome, classe do CNAE, precisão da concorrência, porte mínimo, observação e leitura do momento). Existe para a tela ler só a gold.
 
 A concorrência e o ritmo de abertura por vertical ficam só no ranking (`valor_concorrencia` e `valor_ritmo_abertura`, em unidades por 100 mil habitantes). Eles não entram em `indicadores_municipio`, que é igual para todas as verticais.
 
@@ -256,7 +256,8 @@ O que a tela decide, só para apresentar:
 
 - **Motivos de cada cidade:** os três critérios com maior nota × peso.
 - **Observações:** avisos de que a cidade foge do padrão, iguais para todos os ramos. Não mudam a nota nem tiram a cidade da lista. Aparecem quando: um critério de peso 20 ou mais tem nota abaixo de 40; a estabilidade econômica ou o ritmo de abertura têm nota abaixo de 10 (as 10% piores); ou a renda real caiu entre os dois Censos. Os três limites são constantes no topo de `src/app/main.py`.
-- **Sinal de momento:** o último mês que tem sinal. O mês corrente fica sem sinal até sair o IPCA.
+- **Sinal de momento:** o último mês que tem sinal. O mês corrente fica sem sinal até sair o IPCA. O cartão mostra os três gatilhos da regra, a leitura do ramo escolhido (`leitura_momento`, da gold) e se a inflação de 12 meses está acima ou abaixo da de três meses antes.
+- **Ramo e recorte:** ficam acima das abas e valem para a tela inteira. A aba de cálculo mostra os pesos do ramo escolhido e os dos seis ramos lado a lado.
 - **Consulta por cidade:** ordenações e filtros sobre `gold.indicadores_municipio` (perguntas 1 a 4) e a contagem, por região, dos municípios com PIB per capita acima da média do próprio estado (pergunta 5).
 - **Rótulos:** os nomes dos critérios e os textos do sinal ficam no código da tela. Pesos, justificativas, portes e avisos vêm da gold.
 

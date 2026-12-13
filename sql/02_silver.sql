@@ -41,7 +41,8 @@ create table if not exists silver.dim_vertical (
     cnae_descricao         text    not null,
     concorrencia_precisao  text    not null check (concorrencia_precisao in ('exata', 'aproximada')),
     populacao_minima       integer not null check (populacao_minima >= 0),
-    observacao             text
+    observacao             text,
+    leitura_momento        text                       -- o que juros, inflação e dólar significam para o ramo
 );
 
 -- Fatos -------------------------------------------------------------------
@@ -114,3 +115,4 @@ create index if not exists ix_fato_ul_cnae   on silver.fato_unidades_locais (cna
 
 -- Ajuste de bancos criados com o modelo anterior (a descrição do CNAE saiu do fato).
 alter table silver.fato_unidades_locais drop column if exists cnae_descricao;
+alter table silver.dim_vertical add column if not exists leitura_momento text;

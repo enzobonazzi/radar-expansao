@@ -90,8 +90,14 @@ header[data-testid="stHeader"] { background: transparent; height: 0; }
 .obs h4 { color: #8a5a00; }
 .obs div { font-size: 14px; line-height: 1.45; color: #191919; margin-bottom: 6px; }
 .obs div:last-child { margin-bottom: 0; }
-.nota-rodape { color: #5b6472; font-size: 13px; margin: 6px 0 14px; }
+.nota-rodape { color: #5b6472; font-size: 13px; margin: 6px 0 14px; line-height: 1.5; }
+.escopo { background: #fff; border: 1px solid #e3e7ee; border-radius: 10px; padding: 9px 14px; font-size: 13.5px; color: #5b6472; margin-top: 28px; line-height: 1.4; }
+.escopo b { color: #191919; }
+.momento .gatilhos { margin: 8px 0 0; font-size: 12.5px; color: #5b6472; }
+.momento .ramo { margin: 8px 0 0; font-size: 13.5px; color: #191919; }
+[class*="st-key-bloco"] { background: #fff; border-radius: 14px !important; border-color: #e3e7ee !important; padding: 16px 18px !important; }
 .stTabs [data-baseweb="tab"] { font-size: 15px; font-weight: 600; }
+.stTabs [data-baseweb="tab-list"] { gap: 4px; }
 @media (max-width: 900px) {
   .cidade-corpo { grid-template-columns: minmax(0, 1fr); }
   .topo { padding: 22px 20px; align-items: flex-start; }
@@ -191,8 +197,10 @@ def frase(criterio, cidade):
     if criterio == "concorrencia":
         return "Concorrência", (f"{numero(cidade['unidades_atual'])} estabelecimentos do ramo "
                 f"({numero(valor, 1)} por 100 mil habitantes), menos que {nota}% das cidades avaliadas.")
-    return "Ritmo de abertura", (f"Eram {numero(cidade['unidades_inicio'])} estabelecimentos em {int(cidade['ano_unidades_inicio'])} "
-            f"e são {numero(cidade['unidades_atual'])} em {int(cidade['ano_unidades_atual'])}. O saldo de unidades cresceu menos que em {nota}% das cidades avaliadas.")
+    saldo = cidade["unidades_atual"] - cidade["unidades_inicio"]
+    return "Ritmo de abertura", (f"Saldo de {com_sinal(saldo, 0)} estabelecimentos entre {int(cidade['ano_unidades_inicio'])} e "
+            f"{int(cidade['ano_unidades_atual'])} (de {numero(cidade['unidades_inicio'])} para {numero(cidade['unidades_atual'])}), "
+            f"menor que em {nota}% das cidades avaliadas.")
 
 
 def observacoes(cidade, pesos):
@@ -226,7 +234,7 @@ def mostrar_topo(atualizado):
     st.markdown(
         '<div class="topo"><div><div class="marca">Bússola Pública</div><h1>Radar de Expansão</h1>'
         '<p>Escolha o ramo de negócio e veja até cinco cidades indicadas para abrir a próxima unidade, com os motivos.</p></div>'
-        f'<div class="atualizado">Dados do IBGE e do Banco Central<br>Atualizado em {atualizado.strftime("%d/%m/%Y às %H:%M")}<br>Atualização automática toda segunda-feira</div></div>',
+        f'<div class="atualizado">Dados do IBGE e do Banco Central<br>Atualizado em {atualizado.strftime("%d/%m/%Y às %H:%M")}<br>Atualização automática pelo n8n</div></div>',
         unsafe_allow_html=True,
     )
 
@@ -235,19 +243,28 @@ def kpi(rotulo, valor, delta, classe):
     return f'<div class="kpi"><div class="rotulo">{h(rotulo)}</div><div class="valor">{h(valor)}</div><span class="delta {classe}">{h(delta)}</span></div>'
 
 
-def mostrar_momento(macro):
+def mostrar_momento(macro, vertical):
     com_sinal_definido = macro[macro["sinal_momento"].notna()]
     if com_sinal_definido.empty:
         return
     mes = com_sinal_definido.iloc[-1]
     icone, titulo, leitura, cor = SINAIS[mes["sinal_momento"]]
     seta = lambda v: "▲ " if v > 0 else "▼ " if v < 0 else ""
+    # Direção da inflação: o acumulado de 12 meses contra o de três meses antes, os dois já na gold.
+    direcao = ""
+    if len(com_sinal_definido) > 3:
+        antes = com_sinal_definido.iloc[-4]["ipca_12m"]
+        direcao = " · ▲ subindo" if mes["ipca_12m"] > antes else " · ▼ caindo" if mes["ipca_12m"] < antes else " · estável"
+    do_ramo = ""
+    if pd.notna(vertical.get("leitura_momento")):
+        do_ramo = f'<p class="ramo"><b>Para {h(vertical["nome"].lower())}:</b> {h(vertical["leitura_momento"])}</p>'
     st.markdown(
         f'<div class="momento" style="--cor:{cor}"><div class="sinal"><div class="selo"><i>{icone}</i>{h(titulo)}</div>'
-        f'<p>{h(leitura)} Referência: {pd.Timestamp(mes["mes"]).strftime("%m/%Y")}.</p></div>'
+        f'<p>{h(leitura)} Referência: {pd.Timestamp(mes["mes"]).strftime("%m/%Y")}.</p>{do_ramo}'
+        '<p class="gatilhos">Contam contra: Selic mais alta que há 12 meses, inflação acima de 4,5% em 12 meses e dólar mais de 10% acima de 12 meses atrás.</p></div>'
         + kpi("Selic", f"{numero(mes['selic_meta'], 2)}% a.a.", f"{seta(mes['selic_var_12m'])}{com_sinal(mes['selic_var_12m'], 2)} p.p. em 12 meses", "ruim" if mes["selic_var_12m"] > 0 else "bom")
-        + kpi("Inflação em 12 meses", f"{numero(mes['ipca_12m'], 2)}%", "acima de 4,5%" if mes["ipca_12m"] > 4.5 else "até 4,5%", "ruim" if mes["ipca_12m"] > 4.5 else "bom")
-        + kpi("Dólar", reais(mes["cambio_medio"], 2), f"{seta(mes['cambio_var_12m_pct'])}{com_sinal(mes['cambio_var_12m_pct'], 1)}% em 12 meses", "ruim" if mes["cambio_var_12m_pct"] > 10 else "neutro")
+        + kpi("Inflação em 12 meses", f"{numero(mes['ipca_12m'], 2)}%", ("acima de 4,5%" if mes["ipca_12m"] > 4.5 else "até 4,5%") + direcao, "ruim" if mes["ipca_12m"] > 4.5 else "bom")
+        + kpi("Dólar", reais(mes["cambio_medio"], 2), f"{seta(mes['cambio_var_12m_pct'])}{com_sinal(mes['cambio_var_12m_pct'], 1)}% em 12 meses", "ruim" if mes["cambio_var_12m_pct"] > 10 else "bom")
         + "</div>",
         unsafe_allow_html=True,
     )
@@ -293,50 +310,63 @@ def mostrar_cidade(posicao, cidade, pesos):
             st.caption(f"PIB per capita de {int(cidade['ano_pib'])}: {reais(cidade['pib_per_capita'])}. Fica fora da nota, porque mede o que a cidade produz, e não o que o morador ganha.")
 
 
-def grafico_linha(dados, coluna, titulo, sufixo, casas):
+def grafico_linha(dados, coluna, titulo, sufixo, casas, legenda, chave):
     figura = go.Figure(go.Scatter(
         x=dados["mes"], y=dados[coluna], mode="lines", line=dict(color=AZUL, width=2),
         hovertemplate="%{x|%m/%Y}: %{y:,." + str(casas) + "f}" + sufixo + "<extra></extra>",
     ))
     figura.update_layout(
-        title=dict(text=titulo, font=dict(size=15, color="#191919")), height=280, margin=dict(l=10, r=10, t=45, b=10),
-        plot_bgcolor="#ffffff", paper_bgcolor="#ffffff", hovermode="x unified", showlegend=False, separators=",.",
-        xaxis=dict(showgrid=False, linecolor=CINZA_GRADE, tickfont=dict(color=CINZA_TEXTO)),
+        title=dict(text=titulo, font=dict(size=15, color="#191919")), height=300, margin=dict(l=4, r=8, t=42, b=4),
+        plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)", hovermode="x unified", showlegend=False, separators=",.",
+        xaxis=dict(showgrid=False, linecolor=CINZA_GRADE, tickfont=dict(color=CINZA_TEXTO), tickformat="%m/%Y", nticks=6),
         yaxis=dict(gridcolor=CINZA_GRADE, zeroline=False, ticksuffix=sufixo, tickfont=dict(color=CINZA_TEXTO)),
     )
-    st.plotly_chart(figura, width="stretch", config={"displayModeBar": False})
+    with st.container(border=True, key=f"bloco_{chave}"):
+        st.plotly_chart(figura, width="stretch", config={"displayModeBar": False})
+        st.caption(legenda)
 
 
-def aba_recomendacao(ranking, verticais, criterios, municipios):
+def escolher_recorte(ranking, verticais, criterios, municipios):
+    """Ramo e recorte ficam acima das abas: valem para a tela inteira."""
     seletor_ramo, seletor_tipo, seletor_local = st.columns([2, 1, 2])
     nome = seletor_ramo.selectbox("Ramo de negócio", verticais["nome"])
     vertical = verticais[verticais["nome"] == nome].iloc[0]
     tipo = seletor_tipo.selectbox("Onde procurar", ["Brasil", "Região", "Estado"])
     do_ramo = ranking[ranking["vertical_id"] == vertical["vertical_id"]]
+    local = "Brasil"
     if tipo == "Região":
         local = seletor_local.selectbox("Região", sorted(municipios["regiao"].unique()))
         do_ramo = do_ramo[do_ramo["regiao"] == local]
     elif tipo == "Estado":
         local = seletor_local.selectbox("Estado", sorted(municipios["uf"].unique()))
         do_ramo = do_ramo[do_ramo["uf"] == local]
+    else:
+        seletor_local.markdown(f'<div class="escopo"><b>{numero(len(do_ramo))} cidades avaliadas</b> no Brasil, com '
+                               f'{numero(vertical["populacao_minima"])} habitantes ou mais.</div>', unsafe_allow_html=True)
     pesos = criterios[criterios["vertical_id"] == vertical["vertical_id"]].set_index("criterio")["peso_pct"].to_dict()
+    return vertical, pesos, do_ramo, local
 
-    st.markdown(f'<div class="nota-rodape">Foram avaliadas <b>{numero(len(do_ramo))} cidades</b> com {numero(vertical["populacao_minima"])} habitantes ou mais. '
-                f'A concorrência é medida pela atividade “{h(vertical["cnae_descricao"])}” (CNAE {h(vertical["cnae_codigo"])}).</div>', unsafe_allow_html=True)
+
+def aba_recomendacao(vertical, pesos, do_ramo, local):
+    observacao = f' {h(vertical["observacao"])}' if pd.notna(vertical["observacao"]) and vertical["concorrencia_precisao"] != "aproximada" else ""
+    st.markdown(
+        f'<div class="nota-rodape"><b>{numero(len(do_ramo))} cidade(s)</b> com {numero(vertical["populacao_minima"])} habitantes ou mais em: {h(local)}. '
+        "As notas são calculadas uma vez, sobre o Brasil inteiro, e o recorte só filtra a lista: a nota de uma cidade é a mesma em qualquer recorte. "
+        f'A concorrência é medida pela atividade “{h(vertical["cnae_descricao"])}” (CNAE {h(vertical["cnae_codigo"])}).{observacao}</div>',
+        unsafe_allow_html=True)
     if vertical["concorrencia_precisao"] == "aproximada":
         st.warning(vertical["observacao"], icon="⚠️")
     if do_ramo.empty:
         st.info("Nenhuma cidade desse recorte atinge o porte mínimo do ramo.")
-        return vertical, pesos
+        return
     if len(do_ramo) < 5:
-        st.info(f"Só {numero(len(do_ramo))} cidade(s) desse recorte atingem o porte mínimo do ramo.")
+        st.info(f"Só {numero(len(do_ramo))} cidade(s) desse recorte atingem o porte mínimo de {numero(vertical['populacao_minima'])} habitantes.")
     for posicao, (_, cidade) in enumerate(do_ramo.sort_values("posicao_brasil").head(5).iterrows(), start=1):
         mostrar_cidade(posicao, cidade, pesos)
-    return vertical, pesos
 
 
-def aba_calculo(vertical, criterios):
-    st.markdown(f"#### Como a nota de **{vertical['nome']}** é calculada")
+def aba_calculo(vertical, criterios, verticais):
+    st.markdown(f"#### Como a nota de {vertical['nome'].lower()} é calculada")
     st.markdown(
         "Cada cidade recebe, em cada critério, uma nota de 0 a 100: a porcentagem das cidades avaliadas que ela supera. "
         "A nota final é a soma das notas multiplicadas pelos pesos. Os pesos mudam de um ramo para outro. "
@@ -344,12 +374,22 @@ def aba_calculo(vertical, criterios):
         "Por isso, quem refizer a conta com os números da tela pode chegar a um décimo de diferença."
     )
     do_ramo = criterios[criterios["vertical_id"] == vertical["vertical_id"]].set_index("criterio").reindex(list(CRITERIOS))
-    st.dataframe(pd.DataFrame({
-        "Critério": list(CRITERIOS.values()),
-        "Peso (%)": do_ramo["peso_pct"].values,
-        "O que conta a favor": ["Valor maior" if s == "maior_melhor" else "Valor menor" for s in do_ramo["sentido"]],
-        "Por que esse peso": do_ramo["justificativa"].values,
-    }), hide_index=True, width="stretch", column_config={"Peso (%)": st.column_config.NumberColumn(format="%d")})
+    with st.container(border=True, key="bloco_pesos"):
+        st.dataframe(pd.DataFrame({
+            "Critério": list(CRITERIOS.values()),
+            "Peso (%)": do_ramo["peso_pct"].values,
+            "O que conta a favor": ["Valor maior" if s == "maior_melhor" else "Valor menor" for s in do_ramo["sentido"]],
+            "Por que esse peso": do_ramo["justificativa"].values,
+        }), hide_index=True, width="stretch", column_config={"Peso (%)": st.column_config.NumberColumn(format="%d")})
+
+    st.markdown("#### Os pesos dos seis ramos, lado a lado")
+    comparativo = criterios.pivot(index="vertical_id", columns="criterio", values="peso_pct")[list(CRITERIOS)]
+    comparativo = comparativo.rename(columns=CRITERIOS).join(verticais.set_index("vertical_id")["nome"]).set_index("nome").sort_index()
+    comparativo.index.name = "Ramo"
+    with st.container(border=True, key="bloco_comparativo"):
+        st.dataframe(comparativo, width="stretch", column_config={c: st.column_config.NumberColumn(format="%d") for c in comparativo.columns})
+    st.caption("Pesos em porcentagem. Cada linha soma 100.")
+
     st.markdown(
         "- **Fontes:** IBGE (população, Censo, PIB, cadastro de empresas) e Banco Central (Selic e dólar).\n"
         "- **Renda:** rendimento domiciliar por pessoa do Censo 2022. Só existe nos Censos.\n"
@@ -396,6 +436,8 @@ def aba_cidades(municipios):
         st.info("Nenhuma cidade encontrada com esses filtros.")
     else:
         st.caption(f"{numero(len(dados))} cidades. Clique no título de uma coluna para ordenar.")
+        dados = dados.round({"pib_mil_reais": 0, "pib_per_capita": 0, "pib_per_capita_media_uf": 0, "renda_domiciliar_per_capita": 0,
+                             "crescimento_estrutural_aa": 2, "crescimento_recente_aa": 2, "renda_variacao_real_pct": 1})
         st.dataframe(dados[[
             "municipio", "uf", "regiao", "populacao", "ano_populacao", "pib_mil_reais", "ano_pib", "pib_per_capita",
             "pib_per_capita_media_uf", "crescimento_estrutural_aa", "crescimento_recente_aa",
@@ -408,10 +450,10 @@ def aba_cidades(municipios):
             "ano_pib": st.column_config.NumberColumn("Ano do PIB", format="%d"),
             "pib_per_capita": st.column_config.NumberColumn("PIB per capita (R$)", format="localized"),
             "pib_per_capita_media_uf": st.column_config.NumberColumn("PIB per capita do estado (R$)", format="localized"),
-            "crescimento_estrutural_aa": st.column_config.NumberColumn("Cresc. 2010-2022 (% a.a.)", format="%.2f"),
-            "crescimento_recente_aa": st.column_config.NumberColumn("Cresc. desde 2022 (% a.a.)", format="%.2f"),
+            "crescimento_estrutural_aa": st.column_config.NumberColumn("Cresc. 2010-2022 (% a.a.)", format="localized"),
+            "crescimento_recente_aa": st.column_config.NumberColumn("Cresc. desde 2022 (% a.a.)", format="localized"),
             "renda_domiciliar_per_capita": st.column_config.NumberColumn("Renda por pessoa (R$/mês)", format="localized"),
-            "renda_variacao_real_pct": st.column_config.NumberColumn("Renda real 2010-2022 (%)", format="%.1f"),
+            "renda_variacao_real_pct": st.column_config.NumberColumn("Renda real 2010-2022 (%)", format="localized"),
         })
         sem_pib = int(dados["pib_mil_reais"].isna().sum())
         notas = ["Renda do Censo 2022. População estimada pelo IBGE."]
@@ -438,12 +480,15 @@ def aba_cenario(macro):
     periodo = st.radio("Período", ["5 anos", "10 anos", "Desde 2000"], horizontal=True)
     meses = {"5 anos": 60, "10 anos": 120}.get(periodo, len(macro))
     dados = macro.tail(meses)
-    grafico_linha(dados, "selic_meta", "Selic (meta, % ao ano)", "%", 2)
-    st.caption("Selic mais alta encarece o financiamento de uma nova unidade.")
-    grafico_linha(dados.dropna(subset=["ipca_12m"]), "ipca_12m", "Inflação acumulada em 12 meses (IPCA, %)", "%", 2)
-    st.caption("Inflação acima de 4,5% em 12 meses conta contra no sinal de momento.")
-    grafico_linha(dados, "cambio_medio", "Dólar (média do mês, R$)", "", 2)
-    st.caption("Dólar mais caro encarece equipamentos e produtos importados.")
+    selic, ipca, dolar = st.columns(3)
+    with selic:
+        grafico_linha(dados, "selic_meta", "Selic (meta, % ao ano)", "%", 2, "Selic mais alta encarece o financiamento de uma nova unidade.", "selic")
+    with ipca:
+        grafico_linha(dados.dropna(subset=["ipca_12m"]), "ipca_12m", "Inflação em 12 meses (IPCA, %)", "%", 2,
+                      "Acima de 4,5% em 12 meses, conta contra no sinal de momento.", "ipca")
+    with dolar:
+        grafico_linha(dados, "cambio_medio", "Dólar (média do mês, R$)", "", 2, "Dólar mais caro encarece equipamentos e produtos importados.", "dolar")
+    st.caption("Datas no formato mês/ano. Os três gráficos usam o mesmo período.")
 
 
 def main():
@@ -461,12 +506,13 @@ def main():
         st.warning("O ranking ainda não foi calculado. Rode a transformação e recarregue a página.")
         st.stop()
     mostrar_topo(pd.Timestamp(ranking["atualizado_em"].max()).tz_convert("America/Sao_Paulo"))
-    mostrar_momento(macro)
-    recomendacao, calculo, cidades, cenario = st.tabs(["Recomendação", "Como a nota é calculada", "Consulta por cidade", "Cenário econômico"])
+    vertical, pesos, do_ramo, local = escolher_recorte(ranking, verticais, criterios, municipios)
+    mostrar_momento(macro, vertical)
+    recomendacao, calculo, cidades, cenario = st.tabs(["Recomendação", "Cálculo da nota", "Cidades", "Cenário"])
     with recomendacao:
-        vertical, _ = aba_recomendacao(ranking, verticais, criterios, municipios)
+        aba_recomendacao(vertical, pesos, do_ramo, local)
     with calculo:
-        aba_calculo(vertical, criterios)
+        aba_calculo(vertical, criterios, verticais)
     with cidades:
         aba_cidades(municipios)
     with cenario:
