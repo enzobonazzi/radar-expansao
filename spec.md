@@ -258,15 +258,20 @@ Workflows no n8n (VPS própria, fuso America/Sao_Paulo):
 | --- | --- | --- |
 | radar-expansao-ping-registrado | Diário, 06:05 | Publicado. Consulta o banco para evitar a pausa e grava `sucesso` ou `erro` em `ops.log_execucoes` |
 | radar-expansao-ping-diario | Diário, 06:00 | Publicado, mas redundante: é a versão anterior, sem registro. Deve ser desativado |
-| radar-expansao-atualizacao-semanal | Semanal, segunda-feira às 06:30 `[PROPOSTA]` | A construir |
+| radar-expansao-atualizacao-semanal | Semanal, segunda-feira às 06:30 `[PROPOSTA]` | Publicado em 13/12/2026, depois de uma execução manual com sucesso. Exportado em [n8n/radar-expansao-atualizacao-semanal.json](n8n/radar-expansao-atualizacao-semanal.json) |
 
 Passos da atualização semanal:
 
-1. Consulta no banco o último período de cada fato (`max(ano)`, `max(data)`).
-2. IBGE: consulta `/api/v3/agregados/{agregado}/periodos` de cada agregado e compara com o que está salvo. Para cada período novo, faz as 27 chamadas por UF e grava cada resposta na bronze, com a chave de lote do período.
-3. BCB: pede cada série do dia seguinte ao último salvo até hoje e grava a resposta na bronze.
-4. Se algo novo foi gravado, executa `select silver.atualizar()` e `select gold.atualizar()`.
-5. Em qualquer caso, registra o resultado em `ops.log_execucoes` (workflow `atualizacao_semanal`).
+1. Lê do banco as chaves de lote da bronze (população estimada, PIB, unidades locais e IPCA), a lista de UFs, as classes do CNAE das verticais e a última data salva da Selic e do câmbio.
+2. IBGE: consulta `/api/v3/agregados/{agregado}/periodos` dos quatro agregados (6579, 5938, 9528 e 1737). Um período está coberto quando aparece na chave de algum lote daquele conjunto e daquela localidade. Para cada UF, os períodos não cobertos vão numa chamada só. Como a comparação é com a bronze, e não com a silver, um lote que falhou numa semana é buscado de novo na seguinte.
+3. BCB: pede cada série da última data salva (incluída) até hoje. A data é incluída para a chamada nunca voltar vazia: na segunda-feira cedo ainda não há cotação do dia, e a API devolve erro quando o intervalo não tem valor.
+4. Busca cada lote com até 3 tentativas e espera de 5 segundos, e grava o texto da resposta na bronze com `on conflict (chave_lote) do nothing`. Um lote que falha não interrompe os outros.
+5. Executa `select silver.atualizar()` e `select gold.atualizar()`.
+6. Registra o resultado em `ops.log_execucoes` (workflow `atualizacao_semanal`): quantos lotes pediu, quantos gravou, quantos já existiam e quais falharam. O status é `erro` se algum lote ou a transformação falhou.
+
+Os conjuntos do Censo (população, área, crescimento e renda) e as localidades não entram na atualização semanal: só mudam com um novo Censo ou com a criação de municípios, e nesse caso roda-se a carga em Python.
+
+Teste de 13/12/2026 (execução 95657, manual): 2 lotes do BCB gravados, transformação concluída e registro no log, em 7 segundos. O caminho do IBGE não teve lote novo nesse dia. As URLs no formato que o workflow monta foram testadas à parte e responderam.
 
 Cuidados:
 

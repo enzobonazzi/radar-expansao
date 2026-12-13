@@ -1,0 +1,384 @@
+{
+  "name": "radar-expansao-atualizacao-semanal",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 6,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "5e446b7d-d38c-454f-a514-6d43f5b5dc25",
+      "name": "Toda segunda as 06:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "select (select jsonb_agg(uf_id order by uf_id) from silver.dim_estado) as ufs, (select jsonb_agg(cnae_id order by cnae_id) from silver.dim_vertical) as ids_cnae, (select jsonb_agg(chave_lote) from bronze.ibge_raw where conjunto in ('populacao_estimada', 'pib', 'unidades_locais', 'ipca')) as chaves, (select to_char(max(data), 'YYYY-MM-DD') from silver.fato_macro where indicador = 'selic') as selic_ate, (select to_char(max(data), 'YYYY-MM-DD') from silver.fato_macro where indicador = 'cambio') as cambio_ate"
+      },
+      "id": "9cce9cbc-b753-4693-ace2-de4ecbf11fe1",
+      "name": "Ler estado do banco",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        272,
+        192
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "D2zeYQrYgHc8XpbN",
+          "name": "radar de expansao"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const base = 'https://servicodados.ibge.gov.br/api/v3/agregados';\nconst agregados = [\n  { conjunto: 'populacao_estimada', agregado: '6579', variavel: '9324', localidades: 'uf' },\n  { conjunto: 'pib', agregado: '5938', variavel: '37', localidades: 'uf' },\n  { conjunto: 'unidades_locais', agregado: '9528', variavel: '706', localidades: 'uf', classificacao: 'cnae' },\n  { conjunto: 'ipca', agregado: '1737', variavel: '63', localidades: 'brasil', primeiro_periodo: '200001' },\n];\nreturn agregados.map((a) => ({ json: Object.assign({}, a, { url_periodos: base + '/' + a.agregado + '/periodos' }) }));"
+      },
+      "id": "b43791df-a706-45e6-b6ae-895538f53ff5",
+      "name": "Listar agregados do IBGE",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url_periodos }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "31aadb5a-eca2-403f-a654-7581adf863ed",
+      "name": "Consultar periodos do IBGE",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        192
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const estado = $('Ler estado do banco').first().json;\nconst agregados = $('Listar agregados do IBGE').all();\nconst respostas = $input.all();\nconst base = 'https://servicodados.ibge.gov.br/api/v3/agregados';\n\nconst cobertos = new Set();\nfor (const chave of (estado.chaves || [])) {\n  const partes = chave.split('|');\n  for (const parte of partes.slice(2)) {\n    if (/^[0-9]{4,6}$/.test(parte)) cobertos.add(partes[0] + '|' + partes[1] + '|' + parte);\n  }\n}\n\nconst montarUrl = (endpoint, parametros) =>\n  endpoint + '?' + Object.entries(parametros).map(([nome, valor]) => nome + '=' + encodeURIComponent(valor)).join('&');\n\nconst lotes = [];\nconst falhasPeriodos = [];\n\nagregados.forEach((item, indice) => {\n  const a = item.json;\n  let periodos;\n  try {\n    periodos = JSON.parse(respostas[indice].json.data).map((p) => p.id);\n  } catch (erro) {\n    falhasPeriodos.push('periodos de ' + a.conjunto);\n    return;\n  }\n  if (a.primeiro_periodo) periodos = periodos.filter((p) => p >= a.primeiro_periodo);\n  const locais = a.localidades === 'uf' ? (estado.ufs || []).map((uf) => 'N6[N3[' + uf + ']]') : ['N1[all]'];\n  const classificacao = a.classificacao === 'cnae'\n    ? '12762[' + [].concat(estado.ids_cnae || []).sort((x, y) => x - y).join(',') + ']'\n    : null;\n  for (const local of locais) {\n    const novos = periodos.filter((p) => !cobertos.has(a.conjunto + '|' + local + '|' + p));\n    if (novos.length === 0) continue;\n    const endpoint = base + '/' + a.agregado + '/periodos/' + novos.join('|') + '/variaveis/' + a.variavel;\n    const parametros = { localidades: local };\n    let chave = a.conjunto + '|' + local + '|' + novos.join('|');\n    if (classificacao) {\n      parametros.classificacao = classificacao;\n      chave += '|' + classificacao;\n    }\n    lotes.push({ fonte: 'IBGE', conjunto: a.conjunto, chave_lote: chave, endpoint, parametros, url: montarUrl(endpoint, parametros) });\n  }\n});\n\nconst hoje = $now.setZone('America/Sao_Paulo').startOf('day');\nconst series = [\n  { conjunto: 'selic', codigo: 432, ate: estado.selic_ate },\n  { conjunto: 'cambio', codigo: 10813, ate: estado.cambio_ate },\n];\nfor (const serie of series) {\n  if (!serie.ate) continue;\n  const inicio = DateTime.fromISO(serie.ate, { zone: 'America/Sao_Paulo' });\n  if (inicio > hoje) continue;\n  const endpoint = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.' + serie.codigo + '/dados';\n  const parametros = { formato: 'json', dataInicial: inicio.toFormat('dd/MM/yyyy'), dataFinal: hoje.toFormat('dd/MM/yyyy') };\n  const chave = serie.conjunto + '|' + inicio.toFormat('yyyy-MM-dd') + '|' + hoje.toFormat('yyyy-MM-dd');\n  lotes.push({ fonte: 'BCB', conjunto: serie.conjunto, chave_lote: chave, endpoint, parametros, url: montarUrl(endpoint, parametros) });\n}\n\nif (lotes.length === 0) return [{ json: { chave_lote: '', falhas_periodos: falhasPeriodos } }];\nreturn lotes.map((lote) => ({ json: Object.assign({}, lote, { falhas_periodos: falhasPeriodos }) }));"
+      },
+      "id": "1b5c655e-b6d9-47ff-b315-fa77ad109eec",
+      "name": "Montar lotes novos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.chave_lote }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "1d775a8b-cd1a-411f-8dad-9382dfe7a609",
+      "name": "Ha lote novo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        752,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 120000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "5430e39b-8084-4398-b685-1c3358c520fc",
+      "name": "Buscar lote na API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1024,
+        128
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "with lote as (select $1::text as fonte, $2::text as conjunto, $3::text as chave_lote, $4::text as endpoint, $5::jsonb as parametros, $6::jsonb as resposta), ibge as (insert into bronze.ibge_raw (conjunto, chave_lote, endpoint, parametros, resposta) select conjunto, chave_lote, endpoint, parametros, resposta from lote where fonte = 'IBGE' and resposta is not null on conflict (chave_lote) do nothing returning 1), bcb as (insert into bronze.bcb_raw (conjunto, chave_lote, endpoint, parametros, resposta) select conjunto, chave_lote, endpoint, parametros, resposta from lote where fonte = 'BCB' and resposta is not null on conflict (chave_lote) do nothing returning 1) select $3::text as chave_lote, ($6::jsonb is not null) as tem_resposta, ((select count(*) from ibge) + (select count(*) from bcb))::int as gravados",
+        "options": {
+          "queryBatching": "independently",
+          "queryReplacement": "={{ [$('Montar lotes novos').item.json.fonte, $('Montar lotes novos').item.json.conjunto, $('Montar lotes novos').item.json.chave_lote, $('Montar lotes novos').item.json.endpoint, JSON.stringify($('Montar lotes novos').item.json.parametros), $json.data ?? null] }}"
+        }
+      },
+      "id": "230114f0-95b9-4276-ad54-95cf35d5f1b9",
+      "name": "Gravar na bronze",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1248,
+        128
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "D2zeYQrYgHc8XpbN",
+          "name": "radar de expansao"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "select silver.atualizar() as silver, gold.atualizar() as gold"
+      },
+      "id": "c55cc916-6f18-4b37-9e1a-939235ea80a3",
+      "name": "Transformar silver e gold",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1472,
+        128
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "D2zeYQrYgHc8XpbN",
+          "name": "radar de expansao"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const lotes = $('Montar lotes novos').all().map((item) => item.json);\nconst pedidos = lotes.filter((lote) => lote.chave_lote);\nconst falhas = [].concat((lotes[0] && lotes[0].falhas_periodos) || []);\nlet gravados = 0;\nlet jaExistiam = 0;\nlet transformacao = 'nao executada';\n\nif (pedidos.length > 0) {\n  let resultados = [];\n  try {\n    resultados = $('Gravar na bronze').all().map((item) => item.json);\n  } catch (erro) {\n    resultados = [];\n  }\n  pedidos.forEach((lote, indice) => {\n    const r = resultados[indice] || {};\n    if (r.gravados === 1) gravados += 1;\n    else if (r.gravados === 0 && r.tem_resposta) jaExistiam += 1;\n    else falhas.push(lote.chave_lote.slice(0, 60));\n  });\n  try {\n    const t = $('Transformar silver e gold').first().json;\n    if (t.gold && t.silver) {\n      transformacao = 'ok, ranking com ' + t.gold.ranking_expansao + ' linhas';\n    } else {\n      transformacao = 'erro';\n      falhas.push('transformacao: ' + String(t.message || (t.error && t.error.message) || 'sem mensagem').slice(0, 200));\n    }\n  } catch (erro) {\n    transformacao = 'erro';\n    falhas.push('transformacao nao rodou');\n  }\n}\n\nlet mensagem = pedidos.length + ' lotes pedidos, ' + gravados + ' gravados, ' + jaExistiam + ' ja existiam, ' + falhas.length + ' falhas. Transformacao: ' + transformacao;\nif (falhas.length > 0) mensagem += '. Falhas: ' + falhas.join('; ');\nreturn [{ json: { status: falhas.length > 0 ? 'erro' : 'sucesso', mensagem: mensagem.slice(0, 1500) } }];"
+      },
+      "id": "1cf5167a-4f22-43d9-a36c-eca13cf81a1a",
+      "name": "Resumir execucao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "insert into ops.log_execucoes (workflow, status, mensagem, n8n_execution_id) values ($1, $2, $3, $4) returning id, status, mensagem",
+        "options": {
+          "queryReplacement": "={{ ['atualizacao_semanal', $json.status, $json.mensagem, String($execution.id)] }}"
+        }
+      },
+      "id": "3b5eaa5c-78fb-4046-86dd-fa13b956e0d0",
+      "name": "Registrar resultado",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1776,
+        192
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "D2zeYQrYgHc8XpbN",
+          "name": "radar de expansao"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Toda segunda as 06:30": {
+      "main": [
+        [
+          {
+            "node": "Ler estado do banco",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler estado do banco": {
+      "main": [
+        [
+          {
+            "node": "Listar agregados do IBGE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar agregados do IBGE": {
+      "main": [
+        [
+          {
+            "node": "Consultar periodos do IBGE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar periodos do IBGE": {
+      "main": [
+        [
+          {
+            "node": "Montar lotes novos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar lotes novos": {
+      "main": [
+        [
+          {
+            "node": "Ha lote novo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha lote novo?": {
+      "main": [
+        [
+          {
+            "node": "Buscar lote na API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumir execucao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar lote na API": {
+      "main": [
+        [
+          {
+            "node": "Gravar na bronze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar na bronze": {
+      "main": [
+        [
+          {
+            "node": "Transformar silver e gold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transformar silver e gold": {
+      "main": [
+        [
+          {
+            "node": "Resumir execucao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumir execucao": {
+      "main": [
+        [
+          {
+            "node": "Registrar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 1800,
+    "executionOrder": "v1"
+  },
+  "active": true
+}
