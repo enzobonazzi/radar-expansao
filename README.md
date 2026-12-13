@@ -12,18 +12,20 @@ Redes de varejo e serviços decidem onde abrir unidades por intuição: "aquela 
 
 O cliente é a Bússola Pública, a consultoria do cenário do desafio, que vende o Radar a redes de varejo e serviços. Em vez de escolher uma vertical, o Radar atende as seis sugeridas: farmácias, academias, alimentação, escolas de idiomas, clínicas odontológicas e pet shops.
 
-A base de dados é a mesma para todas. O que muda por vertical são os pesos dos critérios, o porte mínimo de cidade e a atividade usada para medir a concorrência. Uma academia depende mais de renda, e uma farmácia depende mais de população e crescimento.
+A base de dados é a mesma para todas. O que muda por vertical são os pesos dos critérios, o porte mínimo de cidade e a atividade usada para medir a concorrência. Uma academia depende mais de renda, e uma farmácia depende mais de população e de haver poucas farmácias por habitante.
+
+A nota de cada cidade junta sete critérios: população, renda de quem mora na cidade (Censo 2022), crescimento da população em duas janelas, estabilidade da economia local, concorrência e ritmo de abertura de concorrentes.
 
 | Vertical | O que pesa mais | Concorrência medida por |
 | --- | --- | --- |
-| Farmácias | População e crescimento | Farmácias (dado exato) |
+| Farmácias | População e concorrência | Farmácias (dado exato) |
 | Academias | Renda | Academias (dado exato) |
 | Alimentação | População e renda | Restaurantes (dado exato) |
 | Idiomas | Renda | Escolas de idiomas (dado exato) |
 | Clínicas odontológicas | Renda e população | Consultórios médicos e odontológicos (aproximado) |
 | Pet shops | Renda e crescimento recente | Clínicas veterinárias (aproximado) |
 
-Os critérios, os pesos e as justificativas estão no [prd.md](prd.md). Os pesos ainda são propostas em revisão.
+Os critérios, os pesos e as justificativas estão no [prd.md](prd.md). Os pesos foram validados em 13/12/2026.
 
 ## Arquitetura
 
@@ -54,7 +56,7 @@ O relatório completo está em [docs/exploracao-apis.md](docs/exploracao-apis.md
 - O IBGE aceita até 100.000 valores por chamada (municípios vezes anos). A ingestão usa uma chamada por UF, com todos os anos juntos.
 - Não existe estimativa de população para 2022 e 2023, e o PIB mais recente é de 2023. O PIB per capita usa a população de 2023 interpolada entre o Censo 2022 e a estimativa de 2024.
 - As estimativas de população têm duas bases (até 2021 e de 2024 em diante). O crescimento é medido em duas janelas, Censo 2010 a 2022 e Censo 2022 a 2026, nunca atravessando a mudança de base.
-- O PIB per capita é distorcido por cidades industriais e de royalties, e precisa de tratamento antes de entrar no ranking.
+- O PIB per capita é distorcido por cidades industriais e de royalties. Por isso a renda do ranking vem do rendimento domiciliar do Censo 2022, e o PIB per capita fica só na base de consulta.
 - A concorrência pode ser medida pelo CEMPRE (IBGE), com unidades locais por município e por CNAE. Ele só chega à classe do CNAE: quatro verticais têm classe própria, e clínicas odontológicas e pet shops usam a classe mais próxima.
 - Uma carga completa de teste ocupou 78 MB, contra 500 MB do plano gratuito, e levou cerca de 5 minutos. Com as seis verticais e a concorrência só de 2022 a 2024, a estimativa é de cerca de 57 MB.
 

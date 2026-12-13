@@ -91,3 +91,20 @@ A primeira execução falhou: a função que achata o JSON do IBGE era fundida p
 A IA também apontou um problema no próprio ranking que tinha proposto: cidades de mineração, refino e royalties dominam o topo das seis verticais, porque o PIB per capita não mede a renda do morador. A decisão sobre o indicador de renda ficou em aberto.
 
 A coautoria da IA foi retirada das mensagens de commit a pedido da pessoa.
+
+## 8. Ranking com sete critérios
+
+### Prompt
+> tem mais coisa pra considerar, tipo, saturação do mercado, histórico da cidade, como vc mesmo deu exemplo. dá pra mudar o peso da renda sim, até pq dependendo da categoria a influencia pode ser menor
+
+> Não, está OK
+
+### O que a IA entregou
+Antes de propor, a IA procurou no IBGE o que existia para medir cada ponto. Achou o rendimento domiciliar por pessoa do Censo 2022 (agregado 10295) e comparou com o PIB per capita em dez cidades: Parauapebas tem PIB per capita maior que o de Florianópolis e renda quase três vezes menor. Propôs sete critérios em três grupos (mercado, histórico e saturação), com a renda do Censo no lugar do PIB per capita, a oscilação do PIB em 10 anos como estabilidade econômica e o ritmo de abertura de concorrentes entre 2022 e 2024. Depois do aceite, ingeriu a renda (27 lotes), ajustou as funções SQL e os pesos e refez o ranking.
+
+### O que foi ajustado
+A direção veio da pessoa: considerar saturação e histórico da cidade, e variar o peso da renda por ramo. A IA tinha proposto antes só a troca do indicador de renda. Os pesos propostos foram aceitos sem mudança.
+
+Dois pontos a IA decidiu na implementação e avisou: o ritmo de abertura é medido em unidades por 100 mil habitantes, e não em porcentagem, porque muitas cidades não tinham nenhuma unidade em 2022. E o teto no percentil 95 saiu, porque só existia para conter o PIB per capita.
+
+O topo deixou de ser dominado por cidades de mineração e royalties. A IA apontou um caso a olhar: em academias, Boa Vista e Manaus aparecem no top 5 com renda baixa.
