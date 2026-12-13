@@ -30,6 +30,20 @@ create table if not exists silver.dim_calendario (
     trimestre  smallint not null
 );
 
+-- Uma linha por vertical atendida pelo Radar. Guarda o que muda de uma para outra
+-- na medida de concorrência e na elegibilidade. Os pesos ficam em gold.criterios_vertical.
+-- As linhas são carregadas por sql/05_verticais.sql.
+create table if not exists silver.dim_vertical (
+    vertical_id            text primary key,          -- ex.: 'farmacia'
+    nome                   text    not null,
+    cnae_id                integer not null unique,   -- id da classe na classificação 12762 do IBGE
+    cnae_codigo            text    not null,          -- ex.: '47.71-7'
+    cnae_descricao         text    not null,
+    concorrencia_precisao  text    not null check (concorrencia_precisao in ('exata', 'aproximada')),
+    populacao_minima       integer not null check (populacao_minima >= 0),
+    observacao             text
+);
+
 -- Fatos -------------------------------------------------------------------
 
 -- Estimativas (agregado 6579) e Censo 2022 (agregado 4714). A origem importa
@@ -70,13 +84,13 @@ create table if not exists silver.fato_macro (
 );
 
 -- CEMPRE: unidades locais por município e atividade (CNAE).
--- '-' vira 0; 'X' e '...' viram nulo. serie = tabela de origem (6450 até 2021, 9528 de 2022).
--- Não comparar crescimento entre séries.
+-- '-' vira 0; 'X' e '...' viram nulo. serie = tabela de origem. Só a 9528 (2022 em diante)
+-- é carregada: a 6450 (até 2021) não se emenda com ela.
+-- A descrição da classe fica em silver.dim_vertical.
 create table if not exists silver.fato_unidades_locais (
     municipio_id    integer  not null references silver.dim_municipio (municipio_id),
     ano             smallint not null,
     cnae_id         integer  not null,               -- id da categoria na classificação 12762
-    cnae_descricao  text     not null,
     serie           text     not null check (serie in ('6450', '9528')),
     unidades        integer,
     bronze_id       bigint   not null,
@@ -86,3 +100,6 @@ create table if not exists silver.fato_unidades_locais (
 create index if not exists ix_fato_pop_ano   on silver.fato_populacao (ano);
 create index if not exists ix_fato_pib_ano   on silver.fato_pib (ano);
 create index if not exists ix_fato_ul_cnae   on silver.fato_unidades_locais (cnae_id, ano);
+
+-- Ajuste de bancos criados com o modelo anterior (a descrição do CNAE saiu do fato).
+alter table silver.fato_unidades_locais drop column if exists cnae_descricao;

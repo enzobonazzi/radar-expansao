@@ -72,7 +72,7 @@ uv pip install -r requirements.txt
 cp .env.example .env     # preencher DATABASE_URL (Supabase > Connect > Session pooler)
 ```
 
-Para criar o banco, aplique os arquivos de [sql/](sql/) em ordem (`01` a `04`) no SQL Editor do Supabase ou com `psql`. Eles são idempotentes. As tabelas do escopo de seis verticais (`dim_vertical`, `criterios_vertical` e `ranking_expansao`) ainda não estão nesses arquivos.
+Para criar o banco, aplique os arquivos de [sql/](sql/) em ordem (`01` a `05`) no SQL Editor do Supabase ou com `psql`. Eles são idempotentes. O `05` carrega as seis verticais e os pesos do ranking.
 
 No Windows, o Controle de Aplicativo Inteligente pode bloquear o Python da `.venv` e o driver do Postgres (os error 4551).
 

@@ -18,7 +18,7 @@ Este arquivo vale para qualquer assistente de IA que trabalhe neste repositório
 | `n8n/` | Workflow exportado (`.json`) e print da execução |
 | `prompts/` | Registro dos prompts usados, uma nota por etapa |
 | `docs/` | Prints e imagens usados no README, relatório de exploração das APIs e comparativo de verticais |
-| `sql/` | DDL numerado (`01_schemas_bronze.sql`, `02_silver.sql`, `03_gold.sql`, `04_ops.sql`). Idempotente, rodar em ordem |
+| `sql/` | DDL numerado (`01_schemas_bronze.sql`, `02_silver.sql`, `03_gold.sql`, `04_ops.sql`) e `05_verticais.sql`, com as verticais e os pesos do ranking. Idempotente, rodar em ordem |
 | `exploracao/` | Scripts descartáveis de análise e teste de carga. Não fazem parte do pipeline |
 | `desafio/`, `datacast/` | Material do curso (descrição do desafio, podcast e transcrição). Ficam fora do git |
 

@@ -1,7 +1,7 @@
 # Spec: Radar de Expansão
 
 > Status: atualizado em 13/12/2026 para o escopo de seis verticais do [prd.md](prd.md). Os itens `[PROPOSTA]` seguem as propostas do PRD e mudam junto com elas.
-> O modelo descrito aqui está à frente dos arquivos de `sql/`: as mudanças da seção 4.5 ainda não foram escritas em SQL nem aplicadas no Supabase.
+> O modelo descrito aqui está escrito em `sql/` e aplicado no Supabase desde 13/12/2026.
 > Qualquer mudança no modelo de dados ou nas regras deste documento deve ser feita aqui antes do código.
 > O progresso geral está em [PROGRESSO.md](PROGRESSO.md).
 
@@ -154,16 +154,11 @@ Schema `ops`, separado de bronze, silver e gold e não exposto na API pública d
 
 Limite: se o banco estiver fora do ar, o próprio registro de falha não consegue ser gravado nele. Nesse caso a execução fica com erro no histórico do n8n.
 
-### 4.5 Mudanças de modelo ainda não escritas em SQL
+### 4.5 Dados de configuração
 
-Os arquivos de `sql/` e o banco no Supabase ainda refletem o modelo anterior. Falta:
+`silver.dim_vertical` e `gold.criterios_vertical` não vêm de API. São carregadas por [sql/05_verticais.sql](sql/05_verticais.sql), com os valores do PRD. O arquivo é idempotente (atualiza as linhas existentes) e termina com uma trava: falha se os pesos de alguma vertical não somarem 100 ou se faltar algum dos cinco critérios.
 
-- Criar `silver.dim_vertical`, `gold.criterios_vertical` e `gold.ranking_expansao`.
-- Em `silver.fato_unidades_locais`: remover `cnae_descricao`.
-- Em `gold.indicadores_municipio`: adicionar `pib_per_capita_media_uf`.
-- Em `gold.contexto_macro`: adicionar `selic_var_12m`, `cambio_var_12m_pct` e `sinal_momento`.
-
-As tabelas estão vazias, então a mudança não envolve migração de dados.
+Para mudar um peso, altera-se o PRD e esse arquivo no mesmo commit, e roda-se o arquivo de novo.
 
 ## 5. Regras de transformação
 
@@ -244,7 +239,7 @@ uv pip install -r requirements.txt
 cp .env.example .env            # preencher DATABASE_URL (session pooler do Supabase)
 
 # 3. Banco (uma vez, idempotente): aplicar em ordem no SQL Editor do Supabase ou com psql
-#    sql/01_schemas_bronze.sql, sql/02_silver.sql, sql/03_gold.sql, sql/04_ops.sql
+#    sql/01_schemas_bronze.sql, sql/02_silver.sql, sql/03_gold.sql, sql/04_ops.sql, sql/05_verticais.sql
 
 # 4. Pipeline  (comandos a confirmar quando o código existir)
 uv run python -m src.ingestao.<modulo>
@@ -258,7 +253,7 @@ Observação de ambiente: em máquinas Windows com o Controle de Aplicativo Inte
 
 ## 9. Hospedagem e capacidade
 
-Situação do Supabase em 13/12/2026: 11 MB usados de 500 MB, as 14 tabelas criadas e vazias (exceto `ops.log_execucoes`), e nenhuma pausa por inatividade desde 19/11/2026.
+Situação do Supabase em 13/12/2026: 11 MB usados de 500 MB, as 17 tabelas criadas, só as de configuração e `ops.log_execucoes` com linhas, e nenhuma pausa por inatividade desde 19/11/2026.
 
 Estimativa para o escopo de seis verticais: o CEMPRE passa a ter cerca de 100 mil linhas (6 classes × 3 anos × 5.571 municípios), contra 211.660 do teste abaixo, que carregou duas classes desde 2006. O banco completo deve ficar perto de 57 MB.
 

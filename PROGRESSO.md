@@ -8,7 +8,7 @@ Mapa para retomar o trabalho. Atualize este arquivo ao fim de cada sessão.
 
 O escopo mudou em 13/12/2026. O projeto passou a ser individual, e o Radar deixou de atender uma vertical só: ele atende as seis do desafio, a pessoa escolhe a vertical na tela e recebe 5 cidades com a justificativa de cada uma. A base parte das perguntas guia do desafio.
 
-A fundação continua valendo: exploração das APIs, banco no Supabase com as camadas criadas, teste de capacidade e ping diário. O planejamento (prd.md, spec.md, agents.md) foi reescrito para o novo escopo. Falta validar as propostas do PRD, ajustar o SQL ao modelo novo e escrever todo o código: ingestão, transformação, workflow semanal e dashboard.
+A fundação continua valendo: exploração das APIs, banco no Supabase com as camadas criadas, teste de capacidade e ping diário. O planejamento (prd.md, spec.md, agents.md) foi reescrito para o novo escopo. O modelo novo já está em `sql/` e aplicado no Supabase. Falta validar as propostas do PRD e escrever todo o código: ingestão, transformação, workflow semanal e dashboard.
 
 ## Por etapa do desafio
 
@@ -17,8 +17,8 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 | 1. Planejamento com IA | Parcial | prd.md, spec.md e agents.md atualizados para seis verticais. Falta validar os itens `[PROPOSTA]` do PRD (pesos, portes mínimos, teto do PIB per capita, sinal de momento) |
 | 2. Exploração das APIs | Concluída | [docs/exploracao-apis.md](docs/exploracao-apis.md), com as seis verticais testadas no CEMPRE (seção 9.3) |
 | 3. Bronze | Parcial | DDL aplicado no Supabase. Falta o script de ingestão em `src/ingestao/` |
-| 4. Silver | Parcial | DDL aplicado, mas do modelo anterior. Falta `dim_vertical`, o ajuste de `fato_unidades_locais` e o código em `src/transformacao/` |
-| 5. Gold | Parcial | `indicadores_municipio` e `contexto_macro` criadas no modelo anterior. Faltam colunas novas, `criterios_vertical` e `ranking_expansao` |
+| 4. Silver | Parcial | DDL do modelo novo aplicado, com `dim_vertical` carregada. Falta o código em `src/transformacao/` |
+| 5. Gold | Parcial | As quatro tabelas criadas, com `criterios_vertical` carregada (pesos propostos). Falta o código que preenche as outras três |
 | 6. n8n | Parcial | Ping registrado publicado e rodando todo dia. Falta o workflow semanal de atualização e o print de uma execução |
 | 7. Streamlit | Não iniciada | Seleção de vertical e recorte, 5 cidades com justificativa, base de consulta e contexto macro |
 | 8. GitHub e README | Em andamento | README atualizado para o novo escopo. Faltam prints e o link do app |
@@ -38,11 +38,12 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: repositório clonado em outra máquina, ambiente recriado com uv e conexão com o Supabase confirmada pelo `.env`.
 - 13/12/2026: teste do CEMPRE para as seis verticais. Script em [exploracao/explorar_verticais.py](exploracao/explorar_verticais.py).
 - 13/12/2026: prd.md reescrito e spec.md, agents.md e README.md atualizados para o novo escopo.
+- 13/12/2026: SQL do modelo novo escrito e aplicado no Supabase, com as seis verticais e os 30 pesos carregados por [sql/05_verticais.sql](sql/05_verticais.sql).
 
 ## Situação do banco em 13/12/2026
 
 - 11 MB usados de 500 MB.
-- As 14 tabelas existem e estão vazias, exceto `ops.log_execucoes`. Nenhuma carga foi feita no Supabase.
+- As 17 tabelas existem. Têm linhas só `silver.dim_vertical` (6), `gold.criterios_vertical` (30) e `ops.log_execucoes`. Nenhuma carga das APIs foi feita no Supabase.
 - `ops.log_execucoes` tem 27 registros de sucesso, de 19/11 a 13/12, e 2 de erro, ambos de 19/11 (testes).
 - O projeto não pausou por inatividade: o ping diário cumpre o papel.
 
@@ -82,13 +83,12 @@ Outras:
 
 ## Próximos passos, em ordem
 
-1. Validar as propostas do PRD e fechar os pesos.
-2. Escrever o SQL do modelo novo (seção 4.5 do spec.md) e aplicar no Supabase.
-3. Escrever a ingestão em `src/ingestao/` (idempotente, por UF, com retentativas) e carregar a bronze.
-4. Escrever a transformação em `src/transformacao/` (bronze para silver e gold), incluindo o ranking das seis verticais, e conferir o topo de cada uma.
-5. Montar o workflow semanal de atualização no n8n (só períodos novos) e tirar o print de uma execução.
-6. Construir o dashboard em `src/app/` e publicá-lo no Streamlit Cloud.
-7. Completar o README (prints, link, seção de IA), revisar os registros de `prompts/` e montar os 6 slides.
+1. Validar as propostas do PRD e fechar os pesos (pode ser feito depois de ver o ranking rodando: os pesos ficam em tabela).
+2. Escrever a ingestão em `src/ingestao/` (idempotente, por UF, com retentativas) e carregar a bronze.
+3. Escrever a transformação em `src/transformacao/` (bronze para silver e gold), incluindo o ranking das seis verticais, e conferir o topo de cada uma.
+4. Montar o workflow semanal de atualização no n8n (só períodos novos) e tirar o print de uma execução.
+5. Construir o dashboard em `src/app/` e publicá-lo no Streamlit Cloud.
+6. Completar o README (prints, link, seção de IA), revisar os registros de `prompts/` e montar os 6 slides.
 
 ## Recursos
 
