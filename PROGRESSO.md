@@ -19,7 +19,7 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 | 3. Bronze | Concluída | Carga inicial em `src/ingestao/`, rodada no Supabase em 13/12/2026: 226 lotes, sem falhas pendentes |
 | 4. Silver | Concluída | `silver.atualizar()` em `sql/06`, rodada em 13/12/2026. Nenhum fato sem `bronze_id` válido |
 | 5. Gold | Concluída | `gold.atualizar()` em `sql/07`, rodada em 13/12/2026, com o ranking das seis verticais em sete critérios |
-| 6. n8n | Parcial | Ping registrado publicado e rodando todo dia. Falta o workflow semanal, que fará a atualização sozinho, sem Python, e o print de uma execução |
+| 6. n8n | Parcial | Ping registrado e atualização semanal publicados. A semanal rodou uma vez, manual, com sucesso (execução 95657). Falta o print de uma execução |
 | 7. Streamlit | Não iniciada | Seleção de vertical e recorte, 5 cidades com justificativa, base de consulta e contexto macro |
 | 8. GitHub e README | Em andamento | README atualizado para o novo escopo. Faltam prints e o link do app |
 | Apresentação (6 slides) | Não iniciada | |
@@ -44,6 +44,8 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: transformação escrita em SQL (`silver.atualizar()` e `gold.atualizar()`) e rodada no Supabase em 9 segundos.
 - 13/12/2026: ranking refeito com sete critérios. Renda do Censo 2022 ingerida (27 lotes), estabilidade econômica e ritmo de abertura calculados, pesos novos carregados.
 - 13/12/2026: renda do Censo 2010 carregada como referência, com a variação nominal e real até 2022. O IPCA passou a vir da série histórica (tabela 1737), desde 2000.
+- 13/12/2026: workflow `radar-expansao-atualizacao-semanal` criado, testado e publicado no n8n (segunda-feira às 06:30). Exportado em `n8n/`.
+- 13/12/2026: `silver.atualizar()` passou a regravar só as linhas que mudaram.
 
 ## Situação do banco em 13/12/2026
 
@@ -117,7 +119,7 @@ Outras:
 ## Próximos passos, em ordem
 
 1. Olhar o topo de cada vertical e decidir se academias precisam de um piso de renda.
-2. Montar o workflow semanal no n8n (busca os períodos novos, grava na bronze e chama as funções) e tirar o print de uma execução.
+2. Tirar o print de uma execução do workflow semanal no n8n e conferir a primeira execução agendada (segunda-feira, 14/12/2026, às 06:30) em `ops.log_execucoes`.
 3. Construir o dashboard em `src/app/` e publicá-lo no Streamlit Cloud.
 4. Completar o README (prints, link, seção de IA), revisar os registros de `prompts/` e montar os 6 slides.
 
@@ -125,7 +127,8 @@ Outras:
 
 - A série da meta da Selic (432) traz todos os dias do calendário e inclui datas futuras, até a próxima reunião do Copom (em 13/12/2026 ia até 27/01/2027). A silver deve descartar datas depois do dia da carga.
 - O câmbio (10813) só tem dias úteis.
-- O IPCA vem da tabela 1737 do IBGE. O workflow semanal do n8n deve buscar os meses novos nela, e não na 7060.
+- O IPCA vem da tabela 1737 do IBGE, e o workflow semanal busca os meses novos nela.
+- O caminho do IBGE no workflow semanal ainda não gravou um lote de verdade, porque não havia período novo. A primeira prova será o IPCA de dezembro, que o IBGE publica em janeiro.
 - A API do BCB oscila: em 13/12/2026 devolveu HTTP 502 e 503 por cerca de 15 minutos. O workflow do n8n precisa tentar de novo e registrar a falha sem parar o resto.
 
 ## Recursos
@@ -134,7 +137,7 @@ Outras:
 | --- | --- |
 | Banco | Supabase, projeto `radar-expansao`, schemas bronze, silver, gold e ops |
 | Credencial no n8n | `radar de expansao` (tipo Postgres) |
-| Workflows no n8n | `radar-expansao-ping-registrado`, `radar-expansao-ping-diario` |
+| Workflows no n8n | `radar-expansao-atualizacao-semanal`, `radar-expansao-ping-registrado`, `radar-expansao-ping-diario` |
 | Senha do banco | Só no `.env` local e na credencial do n8n. Nunca no repositório |
 | Material do curso | Pastas `desafio/` e `datacast/`, fora do git |
 | Exploração | [docs/exploracao-apis.md](docs/exploracao-apis.md) e [exploracao/](exploracao/) |

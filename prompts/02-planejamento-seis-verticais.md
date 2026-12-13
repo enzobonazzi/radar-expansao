@@ -123,3 +123,16 @@ A IA listou o período de cada dado e o que a nota de fato usa. Sobre a renda, e
 
 ### O que foi ajustado
 A ideia de olhar o histórico da renda e de mostrar a inflação ao lado foi da pessoa. A decisão de não criar um oitavo critério foi tomada em conjunto.
+
+## 10. Atualização semanal no n8n
+
+### Prompt
+> pode fazer commit e push e seguir
+
+### O que a IA entregou
+O workflow `radar-expansao-atualizacao-semanal`, criado pelo conector do n8n: lê as chaves de lote da bronze, consulta os períodos do IBGE, busca só o que falta, grava o JSON bruto, chama `silver.atualizar()` e `gold.atualizar()` e registra o resultado. Rodou uma vez em modo manual, com sucesso, e foi publicado. Antes disso, a IA corrigiu a transformação da silver, que regravava todas as linhas a cada execução e tinha feito o banco crescer de 68 MB para 95 MB.
+
+### O que foi ajustado
+A IA mudou dois pontos do desenho que estava no spec. A comparação passou a ser com os lotes da bronze, e não com o último período da silver, para que um lote que falhou seja buscado de novo na semana seguinte. E a consulta ao Banco Central passou a incluir a última data salva, porque na segunda-feira cedo o intervalo ficaria sem cotação e a API devolveria erro.
+
+Limite do teste: o caminho do IBGE não gravou lote, porque não havia período novo no dia.
