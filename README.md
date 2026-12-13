@@ -73,7 +73,7 @@ uv pip install -r requirements.txt
 cp .env.example .env     # preencher DATABASE_URL (Supabase > Connect > Session pooler)
 ```
 
-Para criar o banco, aplique os arquivos de [sql/](sql/) em ordem (`01` a `05`) no SQL Editor do Supabase ou com `psql`. Eles são idempotentes. O `05` carrega as seis verticais e os pesos do ranking.
+Para criar o banco, aplique os arquivos de [sql/](sql/) em ordem (`01` a `07`) no SQL Editor do Supabase ou com `psql`. Eles são idempotentes. O `05` carrega as seis verticais e os pesos do ranking, e o `06` e o `07` criam as funções de transformação.
 
 No Windows, o Controle de Aplicativo Inteligente pode bloquear o Python da `.venv` e o driver do Postgres (os error 4551).
 
@@ -85,7 +85,15 @@ uv run python -m src.ingestao.carga_inicial
 
 Ela é idempotente: o lote que já foi gravado é pulado sem chamar a API, e um lote que falhar é buscado na execução seguinte.
 
-A transformação (em SQL) e o dashboard ainda não existem. Quando existirem, os comandos entram aqui e no [spec.md](spec.md).
+Transformação da bronze para a silver e a gold:
+
+```bash
+uv run python -m src.transformacao.atualizar
+```
+
+O script só chama duas funções SQL do banco, `silver.atualizar()` e `gold.atualizar()`, que são as mesmas que o n8n chama na atualização semanal.
+
+O dashboard ainda não existe. Quando existir, o comando entra aqui e no [spec.md](spec.md).
 
 ## Estrutura do repositório
 

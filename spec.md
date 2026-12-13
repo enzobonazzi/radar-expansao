@@ -194,12 +194,14 @@ Para mudar um peso, altera-se o PRD e esse arquivo no mesmo commit, e roda-se o 
 
 ## 5. Regras de transformação
 
-A transformação é SQL dentro do banco, versionada em `sql/`. São duas funções, ainda a escrever:
+A transformação é SQL dentro do banco, versionada em `sql/`. São duas funções:
 
-- `silver.atualizar()`: lê a bronze inteira e refaz as dimensões e os fatos.
-- `gold.atualizar()`: lê a silver e refaz as tabelas da gold, inclusive o ranking das seis verticais.
+- `silver.atualizar()` ([sql/06_silver_atualizar.sql](sql/06_silver_atualizar.sql)): lê a bronze inteira e refaz as dimensões e os fatos, com `insert ... on conflict do update`.
+- `gold.atualizar()` ([sql/07_gold_atualizar.sql](sql/07_gold_atualizar.sql)): lê a silver, apaga e refaz `indicadores_municipio`, `contexto_macro` e `ranking_expansao`. Não toca em `criterios_vertical`, que é a entrada dos pesos.
 
-As duas são idempotentes: usam `insert ... on conflict do update`, então rodar de novo chega ao mesmo resultado. Reprocessar tudo a cada execução é viável porque a bronze é pequena (cerca de 3,5 MB). O Python (`src/transformacao/`) e o n8n apenas chamam as funções.
+As duas são idempotentes e devolvem um JSON com a contagem de linhas de cada tabela. Reprocessar tudo a cada execução é viável porque a bronze é pequena: em 13/12/2026 as duas juntas levaram 9 segundos. O Python (`src/transformacao/atualizar.py`) e o n8n apenas chamam as funções.
+
+Duas funções de apoio ficam no mesmo arquivo da silver: `silver.para_numero(texto)`, que converte o texto da API e devolve nulo para `-`, `...`, `X` e vazio, e `silver.achatar_ibge(conjunto)`, que devolve uma linha por localidade, período e valor. A segunda é `plpgsql` de propósito: como função SQL simples, o Postgres a fundia com a consulta de quem chamava, cada linha carregava o JSON inteiro da resposta até a ordenação, e a carga do CEMPRE estourou o espaço temporário do banco.
 
 ### 5.1 Bronze para silver
 
@@ -288,13 +290,13 @@ uv pip install -r requirements.txt
 cp .env.example .env            # preencher DATABASE_URL (session pooler do Supabase)
 
 # 3. Banco (uma vez, idempotente): aplicar em ordem no SQL Editor do Supabase ou com psql
-#    sql/01_schemas_bronze.sql, sql/02_silver.sql, sql/03_gold.sql, sql/04_ops.sql, sql/05_verticais.sql
+#    todos os arquivos de sql/, de 01 a 07
 
 # 4. Carga inicial da bronze (idempotente: pula o que já foi gravado)
 uv run python -m src.ingestao.carga_inicial
 
-# 5. Transformação  (a escrever: chama silver.atualizar() e gold.atualizar())
-uv run python -m src.transformacao.<modulo>
+# 5. Transformação: chama silver.atualizar() e gold.atualizar()
+uv run python -m src.transformacao.atualizar
 
 # 6. Dashboard
 uv run streamlit run src/app/main.py
@@ -304,7 +306,22 @@ Observação de ambiente: em máquinas Windows com o Controle de Aplicativo Inte
 
 ## 9. Hospedagem e capacidade
 
-Situação do Supabase em 13/12/2026, depois da carga inicial da bronze: 15 MB usados de 500 MB. A bronze tem 171 lotes (165 do IBGE e 6 do BCB) e ocupa cerca de 4 MB. A silver e a gold ainda estão vazias, exceto as tabelas de configuração. Nenhuma pausa por inatividade desde 19/11/2026.
+Situação do Supabase em 13/12/2026, com as três camadas carregadas: 68 MB usados de 500 MB (14%). Nenhuma pausa por inatividade desde 19/11/2026.
+
+| Tabela | Linhas | Tamanho |
+| --- | --- | --- |
+| bronze (as duas tabelas) | 171 lotes | cerca de 4 MB |
+| silver.fato_populacao | 128.132 | 21 MB |
+| silver.fato_pib | 122.540 | 16 MB |
+| silver.fato_unidades_locais | 100.260 | 10 MB |
+| silver.fato_macro | 16.694 | 1,6 MB |
+| gold.indicadores_municipio | 5.571 | 0,9 MB |
+| gold.ranking_expansao | 3.424 | menos de 1 MB |
+| gold.contexto_macro | 324 | menos de 1 MB |
+
+Parte do tamanho de `fato_populacao` e `fato_pib` é espaço deixado por uma primeira tentativa de transformação que falhou e foi desfeita. O Postgres reaproveita esse espaço nas próximas gravações.
+
+Rastreabilidade conferida: nenhum fato da silver aponta para um `bronze_id` que não exista.
 
 A carga inicial levou cerca de 11 minutos, 8 deles no IBGE. O restante foi espera por uma instabilidade da API do BCB, que exigiu rodar a carga três vezes. Sem a instabilidade, o BCB leva segundos.
 

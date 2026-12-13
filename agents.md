@@ -18,7 +18,7 @@ Este arquivo vale para qualquer assistente de IA que trabalhe neste repositório
 | `n8n/` | Workflows exportados (`.json`) e print da execução. A atualização semanal é feita só pelo n8n, sem Python |
 | `prompts/` | Registro dos prompts usados, uma nota por etapa |
 | `docs/` | Prints e imagens usados no README, relatório de exploração das APIs e comparativo de verticais |
-| `sql/` | DDL numerado (`01_schemas_bronze.sql`, `02_silver.sql`, `03_gold.sql`, `04_ops.sql`) e `05_verticais.sql`, com as verticais e os pesos do ranking. As funções de transformação também ficam aqui. Idempotente, rodar em ordem |
+| `sql/` | DDL numerado (`01_schemas_bronze.sql`, `02_silver.sql`, `03_gold.sql`, `04_ops.sql`) e `05_verticais.sql`, com as verticais e os pesos do ranking. As funções de transformação ficam em `06_silver_atualizar.sql` e `07_gold_atualizar.sql`. Idempotente, rodar em ordem |
 | `exploracao/` | Scripts descartáveis de análise e teste de carga. Não fazem parte do pipeline |
 | `desafio/`, `datacast/` | Material do curso (descrição do desafio, podcast e transcrição). Ficam fora do git |
 
