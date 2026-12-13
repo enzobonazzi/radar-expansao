@@ -5,6 +5,7 @@ Uso: uv run streamlit run src/app/main.py
 A tela só lê a gold, filtra e apresenta. Notas, pesos e indicadores vêm prontos do banco
 (sql/07_gold_atualizar.sql). O que muda por ramo fica em dado, e não em `if` por ramo.
 """
+import html
 import os
 
 import pandas as pd
@@ -34,11 +35,66 @@ PESO_IMPORTANTE = 20      # critério com esse peso ou mais é central para o ra
 NOTA_BAIXA = 40           # nota abaixo disso num critério central vira observação
 NOTA_EXTREMA = 10         # entre as 10% piores das cidades avaliadas
 
+MARINHO = "#0f2742"
 SINAIS = {
-    "favoravel": ("✅", "Momento favorável", "Nenhum dos três indicadores pesa contra abrir agora."),
-    "atencao": ("⚠️", "Momento de atenção", "Um dos três indicadores pesa contra. Vale rever o custo do investimento."),
-    "cautela": ("🛑", "Momento de cautela", "Dois ou mais indicadores pesam contra. A melhor cidade não compensa um momento ruim."),
+    "favoravel": ("✓", "Momento favorável", "Nenhum dos três indicadores pesa contra abrir agora.", "#0b7a2a"),
+    "atencao": ("!", "Momento de atenção", "Um dos três indicadores pesa contra. Vale rever o custo do investimento.", "#b26a00"),
+    "cautela": ("✕", "Momento de cautela", "Dois ou mais indicadores pesam contra. A melhor cidade não compensa um momento ruim.", "#c62828"),
 }
+
+ESTILO = """
+<style>
+.stApp { background: #f4f6f9; }
+[data-testid="stToolbar"], [data-testid="stDecoration"], footer, #MainMenu { display: none !important; }
+header[data-testid="stHeader"] { background: transparent; height: 0; }
+.block-container { max-width: 1180px; padding-top: 1.5rem; padding-bottom: 3rem; }
+.topo { background: linear-gradient(120deg, #0f2742 0%, #173a63 100%); border-radius: 16px; padding: 28px 32px; color: #fff; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+.topo .marca { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; font-weight: 600; }
+.topo h1 { font-size: 34px; font-weight: 700; margin: 4px 0 6px; padding: 0; color: #fff; }
+.topo p { margin: 0; font-size: 15px; opacity: .85; max-width: 560px; }
+.topo .atualizado { font-size: 12px; opacity: .75; text-align: right; line-height: 1.5; }
+.momento { background: #fff; border: 1px solid #e3e7ee; border-left: 5px solid var(--cor); border-radius: 14px; padding: 18px 22px; display: flex; gap: 28px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.momento .sinal { flex: 1 1 300px; }
+.momento .selo { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; color: #191919; }
+.momento .selo i { font-style: normal; background: var(--cor); color: #fff; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+.momento .sinal p { margin: 6px 0 0; color: #5b6472; font-size: 13.5px; }
+.kpi { flex: 0 1 180px; }
+.kpi .rotulo { font-size: 12px; color: #5b6472; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.kpi .valor { font-size: 26px; font-weight: 700; color: #191919; line-height: 1.25; }
+.kpi .delta { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 500; color: #191919; }
+.delta.ruim { background: #fde7e7; } .delta.bom { background: #dff3e4; } .delta.neutro { background: #eceff3; }
+[class*="st-key-cidade"] { background: #fff; border-radius: 16px !important; border-color: #e3e7ee !important; box-shadow: 0 1px 2px rgba(15,39,66,.04), 0 6px 20px rgba(15,39,66,.05); padding: 22px 24px !important; }
+[class*="st-key-cidade"] [data-testid="stExpander"] details { border-color: #e3e7ee; border-radius: 10px; background: #fafbfc; }
+.cidade-topo { display: flex; align-items: center; gap: 16px; }
+.posicao { width: 44px; height: 44px; border-radius: 12px; background: #0f2742; color: #fff; font-weight: 700; font-size: 20px; display: flex; align-items: center; justify-content: center; flex: none; }
+.cidade-nome { flex: 1; }
+.cidade-nome .nome { font-size: 23px; font-weight: 700; color: #191919; line-height: 1.2; }
+.cidade-nome .nome span { font-weight: 600; color: #5b6472; font-size: 14px; margin-left: 8px; background: #eef1f5; border-radius: 6px; padding: 2px 7px; vertical-align: middle; }
+.cidade-nome p { margin: 2px 0 0; font-size: 13px; color: #5b6472; }
+.cidade-nota { text-align: right; min-width: 150px; }
+.cidade-nota .valor { font-size: 34px; font-weight: 700; color: #0f2742; line-height: 1; }
+.cidade-nota .de { font-size: 14px; color: #5b6472; margin-left: 2px; }
+.trilho { height: 6px; background: #e9edf2; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+.trilho i { display: block; height: 100%; background: #257de0; border-radius: 999px; }
+.cidade-corpo { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px; margin-top: 18px; }
+@media (max-width: 820px) { .cidade-corpo { grid-template-columns: 1fr; } }
+.cidade-corpo h4, .obs h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #5b6472; font-weight: 600; margin: 0 0 10px; padding: 0; }
+.motivo { display: flex; gap: 10px; margin-bottom: 10px; font-size: 14.5px; line-height: 1.45; color: #191919; }
+.motivo::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #257de0; margin-top: 8px; flex: none; }
+.motivo b { font-weight: 600; }
+.crit { display: grid; grid-template-columns: 235px 1fr 30px; gap: 10px; align-items: center; font-size: 13px; color: #191919; margin-bottom: 7px; }
+.crit > span:first-child { white-space: nowrap; }
+.crit small { color: #5b6472; font-size: 11.5px; margin-left: 6px; }
+.crit .trilho { margin-top: 0; }
+.crit .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.obs { background: #fff8e8; border: 1px solid #f3dfae; border-radius: 12px; padding: 14px 16px; margin-top: 16px; }
+.obs h4 { color: #8a5a00; }
+.obs div { font-size: 14px; line-height: 1.45; color: #191919; margin-bottom: 6px; }
+.obs div:last-child { margin-bottom: 0; }
+.nota-rodape { color: #5b6472; font-size: 13px; margin: 6px 0 14px; }
+.stTabs [data-baseweb="tab"] { font-size: 15px; font-weight: 600; }
+</style>
+"""
 
 
 # Dados -----------------------------------------------------------------------------
@@ -98,23 +154,23 @@ def com_sinal(valor, casas=1):
 
 
 def frase(criterio, cidade):
-    """Motivo em linguagem simples, montado com o valor e a nota que já estão na gold."""
+    """Motivo em linguagem simples: (rótulo, texto), com o valor e a nota que já estão na gold."""
     nota = numero(cidade[f"nota_{criterio}"])
     valor = cidade[f"valor_{criterio}"]
     if criterio == "populacao":
-        return f"**População:** {numero(valor)} habitantes, mais que {nota}% das cidades avaliadas."
+        return "População", f"{numero(valor)} habitantes, mais que {nota}% das cidades avaliadas."
     if criterio == "renda":
-        return f"**Renda:** {reais(valor)} por pessoa ao mês (Censo {int(cidade['ano_renda'])}), mais que {nota}% das cidades avaliadas."
+        return "Renda", f"{reais(valor)} por pessoa ao mês (Censo {int(cidade['ano_renda'])}), mais que {nota}% das cidades avaliadas."
     if criterio == "crescimento_estrutural":
-        return f"**Crescimento de longo prazo:** a população variou {com_sinal(valor, 2)}% ao ano entre 2010 e 2022, mais que {nota}% das cidades avaliadas."
+        return "Crescimento de longo prazo", f"A população variou {com_sinal(valor, 2)}% ao ano entre 2010 e 2022, mais que {nota}% das cidades avaliadas."
     if criterio == "crescimento_recente":
-        return f"**Crescimento recente:** a população variou {com_sinal(valor, 2)}% ao ano desde 2022 (estimativa do IBGE), mais que {nota}% das cidades avaliadas."
+        return "Crescimento recente", f"A população variou {com_sinal(valor, 2)}% ao ano desde 2022 (estimativa do IBGE), mais que {nota}% das cidades avaliadas."
     if criterio == "estabilidade_economica":
-        return f"**Estabilidade da economia:** o PIB oscila {numero(valor, 1)} pontos de um ano para o outro, menos que {nota}% das cidades avaliadas."
+        return "Estabilidade da economia", f"O PIB oscila {numero(valor, 1)} pontos de um ano para o outro, menos que {nota}% das cidades avaliadas."
     if criterio == "concorrencia":
-        return (f"**Concorrência:** {numero(cidade['unidades_atual'])} estabelecimentos do ramo "
+        return "Concorrência", (f"{numero(cidade['unidades_atual'])} estabelecimentos do ramo "
                 f"({numero(valor, 1)} por 100 mil habitantes), menos que {nota}% das cidades avaliadas.")
-    return (f"**Ritmo de abertura:** eram {numero(cidade['unidades_inicio'])} estabelecimentos em {int(cidade['ano_unidades_inicio'])} "
+    return "Ritmo de abertura", (f"Eram {numero(cidade['unidades_inicio'])} estabelecimentos em {int(cidade['ano_unidades_inicio'])} "
             f"e são {numero(cidade['unidades_atual'])} em {int(cidade['ano_unidades_atual'])}. Abriu menos que {nota}% das cidades avaliadas.")
 
 
@@ -124,68 +180,87 @@ def observacoes(cidade, pesos):
     for criterio, rotulo in CRITERIOS.items():
         peso, nota = pesos.get(criterio, 0), cidade[f"nota_{criterio}"]
         if peso >= PESO_IMPORTANTE and nota < NOTA_BAIXA:
-            avisos.append(f"**{rotulo} abaixo do esperado para o ramo.** O critério pesa {numero(peso)}% na nota e a cidade supera "
-                          f"só {numero(nota)}% das avaliadas. Ela entrou na lista pelos outros critérios.")
+            avisos.append((f"{rotulo} abaixo do esperado para o ramo", f"O critério pesa {numero(peso)}% na nota e a cidade supera "
+                          f"só {numero(nota)}% das avaliadas. Ela entrou na lista pelos outros critérios."))
     if cidade["nota_estabilidade_economica"] < NOTA_EXTREMA:
-        avisos.append(f"**Economia instável.** O PIB oscila {numero(cidade['valor_estabilidade_economica'], 1)} pontos de um ano para o outro, "
-                      "entre as 10% que mais oscilam. Costuma indicar dependência de um setor só.")
+        avisos.append(("Economia instável", f"O PIB oscila {numero(cidade['valor_estabilidade_economica'], 1)} pontos de um ano para o outro, "
+                      "entre as 10% que mais oscilam. Costuma indicar dependência de um setor só."))
     if cidade["nota_ritmo_abertura"] < NOTA_EXTREMA:
-        avisos.append(f"**Concorrentes abrindo rápido.** Eram {numero(cidade['unidades_inicio'])} estabelecimentos do ramo em "
+        avisos.append(("Concorrentes abrindo rápido", f"Eram {numero(cidade['unidades_inicio'])} estabelecimentos do ramo em "
                       f"{int(cidade['ano_unidades_inicio'])} e são {numero(cidade['unidades_atual'])} em {int(cidade['ano_unidades_atual'])}, "
-                      "entre as 10% que mais abriram. Pode ser mercado aquecido ou corrida de concorrentes.")
+                      "entre as 10% que mais abriram. Pode ser mercado aquecido ou corrida de concorrentes."))
     if pd.notna(cidade["renda_variacao_real_pct"]) and cidade["renda_variacao_real_pct"] < 0:
-        avisos.append(f"**Renda perdeu poder de compra.** Entre {int(cidade['ano_renda_anterior'])} e {int(cidade['ano_renda'])} a renda por pessoa "
-                      f"variou {com_sinal(cidade['renda_variacao_real_pct'])}% já descontada a inflação.")
+        avisos.append(("Renda perdeu poder de compra", f"Entre {int(cidade['ano_renda_anterior'])} e {int(cidade['ano_renda'])} a renda por pessoa "
+                      f"variou {com_sinal(cidade['renda_variacao_real_pct'])}% já descontada a inflação."))
     return avisos
 
 
 # Blocos da tela --------------------------------------------------------------------
+
+def h(texto):
+    return html.escape(str(texto))
+
+
+def mostrar_topo(atualizado):
+    st.markdown(
+        '<div class="topo"><div><div class="marca">Bússola Pública</div><h1>Radar de Expansão</h1>'
+        '<p>Escolha o ramo de negócio e veja as cinco cidades mais indicadas para abrir a próxima unidade, com os motivos.</p></div>'
+        f'<div class="atualizado">Dados do IBGE e do Banco Central<br>Atualizado em {atualizado.strftime("%d/%m/%Y às %H:%M")}<br>Atualização automática toda segunda-feira</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def kpi(rotulo, valor, delta, classe):
+    return f'<div class="kpi"><div class="rotulo">{h(rotulo)}</div><div class="valor">{h(valor)}</div><span class="delta {classe}">{h(delta)}</span></div>'
+
 
 def mostrar_momento(macro):
     com_sinal_definido = macro[macro["sinal_momento"].notna()]
     if com_sinal_definido.empty:
         return
     mes = com_sinal_definido.iloc[-1]
-    icone, titulo, leitura = SINAIS[mes["sinal_momento"]]
-    with st.container(border=True):
-        esquerda, selic, ipca, dolar = st.columns([2.2, 1, 1, 1])
-        esquerda.markdown(f"#### {icone} {titulo}")
-        esquerda.caption(f"{leitura} Referência: {pd.Timestamp(mes['mes']).strftime('%m/%Y')}.")
-        selic.metric("Selic", f"{numero(mes['selic_meta'], 2)}% a.a.", f"{com_sinal(mes['selic_var_12m'], 2)} p.p. em 12 meses", delta_color="inverse")
-        ipca.metric("Inflação em 12 meses", f"{numero(mes['ipca_12m'], 2)}%", "acima de 4,5%" if mes["ipca_12m"] > 4.5 else "até 4,5%",
-                    delta_color="inverse" if mes["ipca_12m"] > 4.5 else "off")
-        dolar.metric("Dólar", reais(mes["cambio_medio"], 2), f"{com_sinal(mes['cambio_var_12m_pct'], 1)}% em 12 meses", delta_color="inverse")
+    icone, titulo, leitura, cor = SINAIS[mes["sinal_momento"]]
+    seta = lambda v: "▲ " if v > 0 else "▼ " if v < 0 else ""
+    st.markdown(
+        f'<div class="momento" style="--cor:{cor}"><div class="sinal"><div class="selo"><i>{icone}</i>{h(titulo)}</div>'
+        f'<p>{h(leitura)} Referência: {pd.Timestamp(mes["mes"]).strftime("%m/%Y")}.</p></div>'
+        + kpi("Selic", f"{numero(mes['selic_meta'], 2)}% a.a.", f"{seta(mes['selic_var_12m'])}{com_sinal(mes['selic_var_12m'], 2)} p.p. em 12 meses", "ruim" if mes["selic_var_12m"] > 0 else "bom")
+        + kpi("Inflação em 12 meses", f"{numero(mes['ipca_12m'], 2)}%", "acima de 4,5%" if mes["ipca_12m"] > 4.5 else "até 4,5%", "ruim" if mes["ipca_12m"] > 4.5 else "bom")
+        + kpi("Dólar", reais(mes["cambio_medio"], 2), f"{seta(mes['cambio_var_12m_pct'])}{com_sinal(mes['cambio_var_12m_pct'], 1)}% em 12 meses", "ruim" if mes["cambio_var_12m_pct"] > 10 else "neutro")
+        + "</div>",
+        unsafe_allow_html=True,
+    )
 
 
 def mostrar_cidade(posicao, cidade, pesos):
     contribuicao = {c: cidade[f"nota_{c}"] * pesos.get(c, 0) for c in CRITERIOS}
     fortes = sorted(contribuicao, key=contribuicao.get, reverse=True)[:3]
+    motivos = "".join(f'<div class="motivo"><span><b>{h(rotulo)}.</b> {h(texto)}</span></div>' for rotulo, texto in (frase(c, cidade) for c in fortes))
+    barras = "".join(
+        f'<div class="crit"><span>{h(rotulo)}<small>peso {numero(pesos.get(c, 0))}</small></span>'
+        f'<div class="trilho"><i style="width:{cidade[f"nota_{c}"]:.0f}%"></i></div><span class="n">{numero(cidade[f"nota_{c}"])}</span></div>'
+        for c, rotulo in CRITERIOS.items()
+    )
+    avisos = observacoes(cidade, pesos)
+    bloco_avisos = ""
+    if avisos:
+        bloco_avisos = '<div class="obs"><h4>Observações</h4>' + "".join(f"<div><b>{h(t)}.</b> {h(x)}</div>" for t, x in avisos) + "</div>"
 
-    with st.container(border=True):
-        titulo, nota = st.columns([4, 1])
-        titulo.markdown(f"### {posicao}º {cidade['municipio']} ({cidade['uf']})")
-        titulo.caption(f"{cidade['regiao']} · {cidade['posicao_brasil']}ª no Brasil · {cidade['posicao_uf']}ª no estado")
-        nota.metric("Nota", f"{numero(cidade['nota_final'], 1)} de 100")
-        st.markdown("**Por que foi recomendada**")
-        for criterio in fortes:
-            st.markdown("- " + frase(criterio, cidade))
-        avisos = observacoes(cidade, pesos)
-        if avisos:
-            st.markdown("**Observações**")
-            for aviso in avisos:
-                st.markdown("- ⚠️ " + aviso)
-        with st.expander("Ver todos os critérios e a evolução da renda"):
-            linhas = pd.DataFrame({
-                "Critério": [CRITERIOS[c] for c in CRITERIOS],
-                "Peso (%)": [pesos.get(c, 0) for c in CRITERIOS],
-                "Nota (0 a 100)": [cidade[f"nota_{c}"] for c in CRITERIOS],
-            })
-            st.dataframe(linhas, hide_index=True, width="stretch", column_config={
-                "Nota (0 a 100)": st.column_config.ProgressColumn(format="%.0f", min_value=0, max_value=100),
-                "Peso (%)": st.column_config.NumberColumn(format="%d"),
-            })
+    with st.container(border=True, key=f"cidade_{posicao}"):
+        st.markdown(
+            f'<div class="cidade-topo"><div class="posicao">{posicao}</div>'
+            f'<div class="cidade-nome"><div class="nome">{h(cidade["municipio"])}<span>{h(cidade["uf"])}</span></div>'
+            f'<p>{h(cidade["regiao"])} · {cidade["posicao_brasil"]}ª no Brasil · {cidade["posicao_uf"]}ª no estado</p></div>'
+            f'<div class="cidade-nota"><span class="valor">{numero(cidade["nota_final"], 1)}</span><span class="de">/100</span>'
+            f'<div class="trilho"><i style="width:{cidade["nota_final"]:.0f}%"></i></div></div></div>'
+            f'<div class="cidade-corpo"><div><h4>Por que foi recomendada</h4>{motivos}</div>'
+            f'<div><h4>Nota por critério (0 a 100)</h4>{barras}</div></div>{bloco_avisos}',
+            unsafe_allow_html=True,
+        )
+        with st.expander("Ver os números de cada critério e a evolução da renda"):
             for criterio in CRITERIOS:
-                st.markdown("- " + frase(criterio, cidade))
+                rotulo, texto = frase(criterio, cidade)
+                st.markdown(f"- **{rotulo}.** {texto}")
             if pd.notna(cidade["renda_anterior"]):
                 st.markdown(
                     f"**Evolução da renda (referência, fora da nota):** {reais(cidade['renda_anterior'])} por pessoa em "
@@ -225,8 +300,8 @@ def aba_recomendacao(ranking, verticais, criterios, municipios):
         do_ramo = do_ramo[do_ramo["uf"] == local]
     pesos = criterios[criterios["vertical_id"] == vertical["vertical_id"]].set_index("criterio")["peso_pct"].to_dict()
 
-    st.caption(f"Foram avaliadas {numero(len(do_ramo))} cidades com {numero(vertical['populacao_minima'])} habitantes ou mais. "
-               f"A concorrência é medida pela atividade “{vertical['cnae_descricao']}” (CNAE {vertical['cnae_codigo']}).")
+    st.markdown(f'<div class="nota-rodape">Foram avaliadas <b>{numero(len(do_ramo))} cidades</b> com {numero(vertical["populacao_minima"])} habitantes ou mais. '
+                f'A concorrência é medida pela atividade “{h(vertical["cnae_descricao"])}” (CNAE {h(vertical["cnae_codigo"])}).</div>', unsafe_allow_html=True)
     if vertical["concorrencia_precisao"] == "aproximada":
         st.warning(vertical["observacao"], icon="⚠️")
     if do_ramo.empty:
@@ -324,14 +399,15 @@ def aba_cenario(macro):
 
 def main():
     st.set_page_config(page_title="Radar de Expansão", page_icon="📍", layout="wide")
-    st.title("Radar de Expansão")
-    st.markdown("Escolha o ramo de negócio e veja as cinco cidades mais indicadas para abrir a próxima unidade, com os motivos.")
+    st.markdown(ESTILO, unsafe_allow_html=True)
     try:
         verticais, criterios, ranking, municipios, macro = carregar()
     except Exception as erro:
+        st.title("Radar de Expansão")
         st.error(f"Não foi possível ler os dados. Tente de novo em alguns minutos. ({type(erro).__name__})")
         st.stop()
 
+    mostrar_topo(pd.Timestamp(ranking["atualizado_em"].max()).tz_convert("America/Sao_Paulo"))
     mostrar_momento(macro)
     recomendacao, calculo, cidades, cenario = st.tabs(["Recomendação", "Como a nota é calculada", "Consulta por cidade", "Cenário econômico"])
     with recomendacao:
@@ -342,8 +418,6 @@ def main():
         aba_cidades(municipios)
     with cenario:
         aba_cenario(macro)
-    atualizado = pd.Timestamp(ranking["atualizado_em"].max()).tz_convert("America/Sao_Paulo")
-    st.caption(f"Dados do IBGE e do Banco Central. Última atualização: {atualizado.strftime('%d/%m/%Y às %H:%M')}. A atualização é automática, toda segunda-feira.")
 
 
 main()
