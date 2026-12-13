@@ -47,7 +47,7 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 
 ## Situação do banco em 13/12/2026
 
-- 95 MB usados de 500 MB. Eram 68 MB: a segunda transformação regravou as linhas da silver e o espaço antigo ficou reservado. Acompanhar nas próximas execuções.
+- 95 MB usados de 500 MB. Eram 68 MB: a transformação regravava todas as linhas da silver a cada execução. Corrigido em 13/12/2026: agora só regrava a linha que mudou.
 - As 18 tabelas existem. A bronze tem 226 lotes: 220 do IBGE (5.571 municípios, população, Censo, renda de 2010 e de 2022, PIB, IPCA e unidades locais das seis verticais) e 6 do BCB (Selic e câmbio desde 2000).
 - Silver: 5.571 municípios, 128.132 linhas de população, 122.540 de PIB, 11.135 de renda dos dois Censos, 100.260 de unidades locais e 16.934 de indicadores macro.
 - Gold: 5.571 municípios em `indicadores_municipio`, 324 meses em `contexto_macro` e 3.424 linhas em `ranking_expansao` (687 cidades nas verticais com porte mínimo de 50 mil habitantes e 338 nas de 100 mil).
@@ -117,11 +117,9 @@ Outras:
 ## Próximos passos, em ordem
 
 1. Olhar o topo de cada vertical e decidir se academias precisam de um piso de renda.
-2. Fazer o push dos commits locais.
-3. Evitar que `silver.atualizar()` regrave linhas que não mudaram, se o tamanho do banco continuar subindo.
-4. Montar o workflow semanal no n8n (busca os períodos novos, grava na bronze e chama as funções) e tirar o print de uma execução.
-5. Construir o dashboard em `src/app/` e publicá-lo no Streamlit Cloud.
-6. Completar o README (prints, link, seção de IA), revisar os registros de `prompts/` e montar os 6 slides.
+2. Montar o workflow semanal no n8n (busca os períodos novos, grava na bronze e chama as funções) e tirar o print de uma execução.
+3. Construir o dashboard em `src/app/` e publicá-lo no Streamlit Cloud.
+4. Completar o README (prints, link, seção de IA), revisar os registros de `prompts/` e montar os 6 slides.
 
 ## Pontos de atenção para a transformação
 

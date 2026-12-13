@@ -201,7 +201,7 @@ Para mudar um peso, altera-se o PRD e esse arquivo no mesmo commit, e roda-se o 
 
 A transformação é SQL dentro do banco, versionada em `sql/`. São duas funções:
 
-- `silver.atualizar()` ([sql/06_silver_atualizar.sql](sql/06_silver_atualizar.sql)): lê a bronze inteira e refaz as dimensões e os fatos, com `insert ... on conflict do update`.
+- `silver.atualizar()` ([sql/06_silver_atualizar.sql](sql/06_silver_atualizar.sql)): lê a bronze inteira e refaz as dimensões e os fatos, com `insert ... on conflict do update`, regravando só as linhas cujo valor ou `bronze_id` mudou.
 - `gold.atualizar()` ([sql/07_gold_atualizar.sql](sql/07_gold_atualizar.sql)): lê a silver, apaga e refaz `indicadores_municipio`, `contexto_macro` e `ranking_expansao`. Não toca em `criterios_vertical`, que é a entrada dos pesos.
 
 As duas são idempotentes e devolvem um JSON com a contagem de linhas de cada tabela. Reprocessar tudo a cada execução é viável porque a bronze é pequena: em 13/12/2026 as duas juntas levaram de 9 a 14 segundos. O Python (`src/transformacao/atualizar.py`) e o n8n apenas chamam as funções.
@@ -316,7 +316,7 @@ Observação de ambiente: em máquinas Windows com o Controle de Aplicativo Inte
 
 ## 9. Hospedagem e capacidade
 
-Situação do Supabase em 13/12/2026, com as três camadas carregadas: 95 MB usados de 500 MB (19%). Eram 68 MB depois da primeira transformação: cada execução de `silver.atualizar()` regrava todas as linhas, e o espaço das versões antigas fica reservado para as próximas gravações, sem crescer a cada vez na mesma proporção. Acompanhar esse número nas primeiras execuções semanais. Nenhuma pausa por inatividade desde 19/11/2026.
+Situação do Supabase em 13/12/2026, com as três camadas carregadas: 95 MB usados de 500 MB (19%). Eram 68 MB depois da primeira transformação. A diferença veio de `silver.atualizar()`, que regravava todas as linhas a cada execução e deixava as versões antigas ocupando espaço. Desde 13/12/2026 ela só regrava a linha que mudou (`where ... is distinct from` no `on conflict`): uma execução sem dado novo altera menos de 10 linhas. O espaço já reservado é reaproveitado pelo Postgres nas próximas gravações. Nenhuma pausa por inatividade desde 19/11/2026.
 
 | Tabela | Linhas | Tamanho |
 | --- | --- | --- |

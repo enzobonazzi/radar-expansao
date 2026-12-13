@@ -3,6 +3,8 @@
 --     select silver.atualizar();
 -- Idempotente: lê a bronze inteira e grava com "on conflict do update". Quando um período
 -- aparece em mais de um lote, vale o lote ingerido por último.
+-- A linha que não mudou não é regravada (o "where ... is distinct from"): sem isso, cada
+-- execução criava uma versão nova de todas as linhas e o banco crescia à toa.
 -- Regras: spec.md, seção 5.1.
 
 -- Texto da API para número. '-', '...', 'X' e vazio viram nulo.
@@ -67,10 +69,11 @@ begin
     ), estado as (
         select jsonb_array_elements(resposta) as j from lote
     )
-    insert into silver.dim_regiao (regiao_id, nome, sigla)
+    insert into silver.dim_regiao as t (regiao_id, nome, sigla)
     select distinct (j -> 'regiao' ->> 'id')::smallint, j -> 'regiao' ->> 'nome', j -> 'regiao' ->> 'sigla'
       from estado
-    on conflict (regiao_id) do update set nome = excluded.nome, sigla = excluded.sigla;
+    on conflict (regiao_id) do update set nome = excluded.nome, sigla = excluded.sigla
+     where (t.nome, t.sigla) is distinct from (excluded.nome, excluded.sigla);
 
     with lote as (
         select resposta from bronze.ibge_raw
@@ -78,10 +81,11 @@ begin
     ), estado as (
         select jsonb_array_elements(resposta) as j from lote
     )
-    insert into silver.dim_estado (uf_id, sigla, nome, regiao_id)
+    insert into silver.dim_estado as t (uf_id, sigla, nome, regiao_id)
     select (j ->> 'id')::smallint, j ->> 'sigla', j ->> 'nome', (j -> 'regiao' ->> 'id')::smallint
       from estado
-    on conflict (uf_id) do update set sigla = excluded.sigla, nome = excluded.nome, regiao_id = excluded.regiao_id;
+    on conflict (uf_id) do update set sigla = excluded.sigla, nome = excluded.nome, regiao_id = excluded.regiao_id
+     where (t.sigla, t.nome, t.regiao_id) is distinct from (excluded.sigla, excluded.nome, excluded.regiao_id);
 
     -- A UF vem pela microrregião. Um município vem com ela nula: usa-se a região imediata.
     with lote as (
@@ -94,18 +98,19 @@ begin
           from silver.achatar_ibge('area_censo')
          order by localidade_id, ingerido_em desc, bronze_id desc
     )
-    insert into silver.dim_municipio (municipio_id, nome, uf_id, area_km2)
+    insert into silver.dim_municipio as t (municipio_id, nome, uf_id, area_km2)
     select (m.j ->> 'id')::integer,
            m.j ->> 'nome',
            coalesce(m.j #>> '{microrregiao,mesorregiao,UF,id}', m.j #>> '{regiao-imediata,regiao-intermediaria,UF,id}')::smallint,
            a.area_km2
       from municipio m
       left join area a on a.municipio_id = (m.j ->> 'id')::integer
-    on conflict (municipio_id) do update set nome = excluded.nome, uf_id = excluded.uf_id, area_km2 = excluded.area_km2;
+    on conflict (municipio_id) do update set nome = excluded.nome, uf_id = excluded.uf_id, area_km2 = excluded.area_km2
+     where (t.nome, t.uf_id, t.area_km2) is distinct from (excluded.nome, excluded.uf_id, excluded.area_km2);
 
     -- Fatos municipais -----------------------------------------------------
 
-    insert into silver.fato_populacao (municipio_id, ano, origem, populacao, bronze_id)
+    insert into silver.fato_populacao as t (municipio_id, ano, origem, populacao, bronze_id)
     select distinct on (x.municipio_id, x.ano, x.origem) x.municipio_id, x.ano, x.origem, x.populacao, x.bronze_id
       from (
             select localidade_id::integer as municipio_id, periodo::smallint as ano, 'estimativa' as origem,
@@ -118,9 +123,10 @@ begin
            ) x
       join silver.dim_municipio d using (municipio_id)
      order by x.municipio_id, x.ano, x.origem, x.ingerido_em desc, x.bronze_id desc
-    on conflict (municipio_id, ano, origem) do update set populacao = excluded.populacao, bronze_id = excluded.bronze_id;
+    on conflict (municipio_id, ano, origem) do update set populacao = excluded.populacao, bronze_id = excluded.bronze_id
+     where (t.populacao, t.bronze_id) is distinct from (excluded.populacao, excluded.bronze_id);
 
-    insert into silver.fato_pib (municipio_id, ano, pib_mil_reais, bronze_id)
+    insert into silver.fato_pib as t (municipio_id, ano, pib_mil_reais, bronze_id)
     select distinct on (x.municipio_id, x.ano) x.municipio_id, x.ano, x.pib_mil_reais, x.bronze_id
       from (
             select localidade_id::integer as municipio_id, periodo::smallint as ano,
@@ -129,9 +135,10 @@ begin
            ) x
       join silver.dim_municipio d using (municipio_id)
      order by x.municipio_id, x.ano, x.ingerido_em desc, x.bronze_id desc
-    on conflict (municipio_id, ano) do update set pib_mil_reais = excluded.pib_mil_reais, bronze_id = excluded.bronze_id;
+    on conflict (municipio_id, ano) do update set pib_mil_reais = excluded.pib_mil_reais, bronze_id = excluded.bronze_id
+     where (t.pib_mil_reais, t.bronze_id) is distinct from (excluded.pib_mil_reais, excluded.bronze_id);
 
-    insert into silver.fato_crescimento_censo (municipio_id, ano_final, taxa_aa_pct, bronze_id)
+    insert into silver.fato_crescimento_censo as t (municipio_id, ano_final, taxa_aa_pct, bronze_id)
     select distinct on (x.municipio_id, x.ano_final) x.municipio_id, x.ano_final, x.taxa_aa_pct, x.bronze_id
       from (
             select localidade_id::integer as municipio_id, periodo::smallint as ano_final,
@@ -140,9 +147,10 @@ begin
            ) x
       join silver.dim_municipio d using (municipio_id)
      order by x.municipio_id, x.ano_final, x.ingerido_em desc, x.bronze_id desc
-    on conflict (municipio_id, ano_final) do update set taxa_aa_pct = excluded.taxa_aa_pct, bronze_id = excluded.bronze_id;
+    on conflict (municipio_id, ano_final) do update set taxa_aa_pct = excluded.taxa_aa_pct, bronze_id = excluded.bronze_id
+     where (t.taxa_aa_pct, t.bronze_id) is distinct from (excluded.taxa_aa_pct, excluded.bronze_id);
 
-    insert into silver.fato_renda_censo (municipio_id, ano, renda_domiciliar_per_capita, bronze_id)
+    insert into silver.fato_renda_censo as t (municipio_id, ano, renda_domiciliar_per_capita, bronze_id)
     select distinct on (x.municipio_id, x.ano) x.municipio_id, x.ano, x.renda, x.bronze_id
       from (
             select localidade_id::integer as municipio_id, periodo::smallint as ano,
@@ -155,10 +163,11 @@ begin
       join silver.dim_municipio d using (municipio_id)
      order by x.municipio_id, x.ano, x.ingerido_em desc, x.bronze_id desc
     on conflict (municipio_id, ano) do update
-       set renda_domiciliar_per_capita = excluded.renda_domiciliar_per_capita, bronze_id = excluded.bronze_id;
+       set renda_domiciliar_per_capita = excluded.renda_domiciliar_per_capita, bronze_id = excluded.bronze_id
+     where (t.renda_domiciliar_per_capita, t.bronze_id) is distinct from (excluded.renda_domiciliar_per_capita, excluded.bronze_id);
 
     -- CEMPRE: '-' é zero pela convenção do IBGE. Só as classes das verticais atendidas.
-    insert into silver.fato_unidades_locais (municipio_id, ano, cnae_id, serie, unidades, bronze_id)
+    insert into silver.fato_unidades_locais as t (municipio_id, ano, cnae_id, serie, unidades, bronze_id)
     select distinct on (x.municipio_id, x.ano, x.cnae_id) x.municipio_id, x.ano, x.cnae_id, '9528', x.unidades, x.bronze_id
       from (
             select localidade_id::integer as municipio_id, periodo::smallint as ano, categoria_id::integer as cnae_id,
@@ -169,13 +178,14 @@ begin
       join silver.dim_municipio d using (municipio_id)
       join silver.dim_vertical v using (cnae_id)
      order by x.municipio_id, x.ano, x.cnae_id, x.ingerido_em desc, x.bronze_id desc
-    on conflict (municipio_id, ano, cnae_id) do update set unidades = excluded.unidades, serie = excluded.serie, bronze_id = excluded.bronze_id;
+    on conflict (municipio_id, ano, cnae_id) do update set unidades = excluded.unidades, serie = excluded.serie, bronze_id = excluded.bronze_id
+     where (t.unidades, t.serie, t.bronze_id) is distinct from (excluded.unidades, excluded.serie, excluded.bronze_id);
 
     -- Fatos macro ----------------------------------------------------------
 
     -- A meta da Selic vem com datas futuras (até a próxima reunião do Copom).
     -- Fica só o que tem data até o dia em que o lote foi ingerido.
-    insert into silver.fato_macro (indicador, data, valor, bronze_id)
+    insert into silver.fato_macro as t (indicador, data, valor, bronze_id)
     select distinct on (x.indicador, x.data) x.indicador, x.data, x.valor, x.bronze_id
       from (
             select b.conjunto as indicador, to_date(e.item ->> 'data', 'DD/MM/YYYY') as data,
@@ -186,17 +196,19 @@ begin
            ) x
      where x.data <= (x.ingerido_em at time zone 'America/Sao_Paulo')::date
      order by x.indicador, x.data, x.ingerido_em desc, x.bronze_id desc
-    on conflict (indicador, data) do update set valor = excluded.valor, bronze_id = excluded.bronze_id;
+    on conflict (indicador, data) do update set valor = excluded.valor, bronze_id = excluded.bronze_id
+     where (t.valor, t.bronze_id) is distinct from (excluded.valor, excluded.bronze_id);
 
     -- IPCA mensal: o período vem como AAAAMM e vira o 1º dia do mês.
-    insert into silver.fato_macro (indicador, data, valor, bronze_id)
+    insert into silver.fato_macro as t (indicador, data, valor, bronze_id)
     select distinct on (x.data) 'ipca', x.data, x.valor, x.bronze_id
       from (
             select to_date(periodo || '01', 'YYYYMMDD') as data, silver.para_numero(valor) as valor, bronze_id, ingerido_em
               from silver.achatar_ibge('ipca') where periodo ~ '^[0-9]{6}$'
            ) x
      order by x.data, x.ingerido_em desc, x.bronze_id desc
-    on conflict (indicador, data) do update set valor = excluded.valor, bronze_id = excluded.bronze_id;
+    on conflict (indicador, data) do update set valor = excluded.valor, bronze_id = excluded.bronze_id
+     where (t.valor, t.bronze_id) is distinct from (excluded.valor, excluded.bronze_id);
 
     insert into silver.dim_calendario (data, ano, mes, trimestre)
     select d::date, extract(year from d)::smallint, extract(month from d)::smallint, extract(quarter from d)::smallint
