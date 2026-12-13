@@ -170,6 +170,7 @@ Cada tabela silver guarda `bronze_id` de origem para rastreabilidade.
 | gold.contexto_macro | 6, 7, 8 e 10 | mês |
 | gold.ranking_expansao | 9 | vertical + município |
 | gold.criterios_vertical | 9 (a explicação de como o ranking foi calculado) | vertical + critério |
+| gold.verticais (visão) | 9 (os ramos que a tela oferece) | vertical |
 
 `gold.indicadores_municipio`: municipio_id, municipio, uf, regiao, populacao, ano_populacao, pib_mil_reais, ano_pib, populacao_pib, populacao_pib_interpolada, pib_per_capita, pib_per_capita_media_uf, crescimento_estrutural_aa, crescimento_recente_aa, renda_domiciliar_per_capita, ano_renda, oscilacao_pib, renda_anterior, ano_renda_anterior, renda_variacao_nominal_pct, inflacao_entre_censos_pct, renda_variacao_real_pct, atualizado_em.
 
@@ -178,6 +179,8 @@ Cada tabela silver guarda `bronze_id` de origem para rastreabilidade.
 `gold.criterios_vertical`: vertical_id, criterio (`populacao`, `renda`, `crescimento_estrutural`, `crescimento_recente`, `estabilidade_economica`, `concorrencia`, `ritmo_abertura`), peso_pct, sentido (`maior_melhor` ou `menor_melhor`), justificativa. Os pesos de cada vertical somam 100. É a única fonte dos pesos: a transformação lê daqui, e a tela também.
 
 `gold.ranking_expansao`: vertical_id, municipio_id, e para cada um dos sete critérios o valor bruto (`valor_<criterio>`) e a nota de 0 a 100 (`nota_<criterio>`), mais unidades_atual, unidades_inicio, ano_unidades_atual e ano_unidades_inicio (para a tela dizer quantas unidades a cidade tinha e tem), nota_final, posicao_brasil, posicao_uf, atualizado_em. Só entram as cidades elegíveis da vertical. Com o porte mínimo de 50 mil habitantes são cerca de 700 cidades por vertical, e a tabela fica abaixo de 5.000 linhas.
+
+`gold.verticais` é uma visão de `silver.dim_vertical` (nome, classe do CNAE, precisão da concorrência, porte mínimo e observação). Existe para a tela ler só a gold.
 
 A concorrência e o ritmo de abertura por vertical ficam só no ranking (`valor_concorrencia` e `valor_ritmo_abertura`, em unidades por 100 mil habitantes). Eles não entram em `indicadores_municipio`, que é igual para todas as verticais.
 
@@ -245,6 +248,13 @@ Duas funções de apoio ficam no mesmo arquivo da silver: `silver.para_numero(te
 ### 5.3 O que a tela calcula
 
 A tela não transforma dado. Ela filtra `gold.ranking_expansao` pela vertical e pelo recorte (Brasil, região ou estado), mostra as 5 primeiras cidades e monta a frase de justificativa a partir das notas e dos valores já gravados.
+
+O que a tela decide, só para apresentar:
+
+- **Motivos de cada cidade:** os três critérios com maior nota × peso. O ponto de atenção é o critério de menor nota entre os de peso 10 ou mais, e só aparece se a nota for menor que 50.
+- **Sinal de momento:** o último mês que tem sinal. O mês corrente fica sem sinal até sair o IPCA.
+- **Consulta por cidade:** ordenações e filtros sobre `gold.indicadores_municipio` (perguntas 1 a 4) e a contagem, por região, dos municípios com PIB per capita acima da média do próprio estado (pergunta 5).
+- **Rótulos:** os nomes dos critérios e os textos do sinal ficam no código da tela. Pesos, justificativas, portes e avisos vêm da gold.
 
 ## 6. Carga de dados novos (incremental)
 

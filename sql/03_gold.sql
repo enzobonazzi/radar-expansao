@@ -116,3 +116,9 @@ alter table gold.criterios_vertical drop constraint if exists criterios_vertical
 alter table gold.criterios_vertical add constraint criterios_vertical_criterio_check check (criterio in
     ('populacao', 'renda', 'crescimento_estrutural', 'crescimento_recente',
      'estabilidade_economica', 'concorrencia', 'ritmo_abertura'));
+
+-- Pergunta 9: as verticais que a tela oferece. É uma visão de silver.dim_vertical, para a
+-- tela ler só a gold.
+create or replace view gold.verticais as
+select vertical_id, nome, cnae_codigo, cnae_descricao, concorrencia_precisao, populacao_minima, observacao
+  from silver.dim_vertical;

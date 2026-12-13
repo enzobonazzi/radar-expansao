@@ -64,7 +64,17 @@ O relatório completo está em [docs/exploracao-apis.md](docs/exploracao-apis.md
 ## Dashboard
 
 - Link público: a publicar no Streamlit Cloud.
-- Prints: a incluir em `docs/`.
+- Código em [src/app/main.py](src/app/main.py). A tela só lê a gold.
+
+A pessoa escolhe o ramo e o recorte (Brasil, região ou estado) e recebe cinco cidades, cada uma com a nota, os três motivos mais fortes e um ponto de atenção. O sinal de momento econômico fica no topo.
+
+![Recomendação](docs/img/app-recomendacao.png)
+
+A aba de cenário mostra a Selic, a inflação e o dólar desde 2000.
+
+![Cenário econômico](docs/img/app-cenario.png)
+
+Para publicar no Streamlit Cloud: apontar o app para `src/app/main.py` e cadastrar `DATABASE_URL` nos Secrets, com a mesma string do `.env`.
 
 ## Como rodar
 
@@ -96,7 +106,11 @@ uv run python -m src.transformacao.atualizar
 
 O script só chama duas funções SQL do banco, `silver.atualizar()` e `gold.atualizar()`, que são as mesmas que o n8n chama na atualização semanal.
 
-O dashboard ainda não existe. Quando existir, o comando entra aqui e no [spec.md](spec.md).
+Dashboard:
+
+```bash
+uv run streamlit run src/app/main.py
+```
 
 ## Estrutura do repositório
 
@@ -120,12 +134,13 @@ Fora do git: desafio/ e datacast/ (material do curso), .env e .venv/
 
 ## Automação (n8n)
 
-O n8n roda numa VPS própria. Hoje há dois workflows publicados, exportados em [n8n/](n8n/):
+O n8n roda numa VPS própria. Há três workflows publicados, exportados em [n8n/](n8n/):
 
+- `radar-expansao-atualizacao-semanal`: toda segunda-feira às 06:30 compara os lotes da bronze com os períodos disponíveis no IBGE e as datas do Banco Central, busca só o que falta, grava o JSON bruto, chama `silver.atualizar()` e `gold.atualizar()` e registra o resultado em `ops.log_execucoes`. É feita só pelo n8n, sem Python.
 - `radar-expansao-ping-registrado`: todo dia às 06:05 consulta o Supabase, para evitar a pausa do plano gratuito por inatividade, e grava `sucesso` ou `erro` em `ops.log_execucoes`.
 - `radar-expansao-ping-diario`: versão anterior, sem registro, às 06:00. Redundante, deve ser desativada.
 
-A atualização semanal das três camadas ainda será construída. Ela será feita só pelo n8n, sem Python: busca os períodos novos nas APIs, grava na bronze e chama as funções SQL que refazem a silver e a gold. Buscar só o que é novo evita esgotar o limite de armazenamento. Falta o print de uma execução bem-sucedida.
+Buscar só o que é novo evita esgotar o limite de armazenamento. A atualização semanal rodou com sucesso em 13/12/2026, em modo manual. Falta o print de uma execução.
 
 ## Como eu usei IA neste projeto
 
