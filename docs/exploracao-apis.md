@@ -318,6 +318,29 @@ Limitações específicas de academia:
 - O `-` aparece em 707 municípios (mediana de 3.927 habitantes), coerente com zero academias em cidade pequena.
 - A janela de 2022 a 2024 tem só três pontos.
 
+### 9.3 As outras quatro verticais (teste de 13/12/2026)
+
+Com a mudança de escopo para as seis verticais do desafio, testei se o CEMPRE cobre alimentação, idiomas, clínicas odontológicas e pet shops. Script: [explorar_verticais.py](../exploracao/explorar_verticais.py).
+
+O CEMPRE só detalha a atividade até a classe do CNAE: a classificação 12762 tem 674 classes no nível mais fino e nenhuma subclasse. Isso resolve bem quatro verticais e mal duas.
+
+| Vertical | Classe usada | Unidades no Brasil (2022, 2023, 2024) | Municípios de MG com unidade em 2024 (de 853) | Precisão |
+| --- | --- | --- | --- | --- |
+| Farmácias | 47.71-7 | 134.927, 138.637, 138.489 | 852 | Exata |
+| Academias | 93.13-1 | 56.589, 62.639, 69.138 | 705 | Exata |
+| Alimentação | 56.11-2 Restaurantes e outros estabelecimentos de alimentação e bebidas | 365.083, 381.943, 383.216 | 793 | Exata |
+| Idiomas | 85.93-7 Ensino de idiomas | 13.632, 13.879, 13.865 | 242 | Exata |
+| Clínicas odontológicas | 86.30-5 Atenção ambulatorial executada por médicos e odontólogos | 309.519, 352.033, 394.980 | 795 | Aproximada |
+| Pet shops | 75.00-1 Atividades veterinárias | 24.062, 28.930, 34.351 | 496 | Aproximada |
+
+O que isso significa:
+
+- **Clínicas odontológicas:** a classe junta consultórios médicos e odontológicos. O número mede a oferta de atendimento ambulatorial particular, e não só a de dentistas.
+- **Pet shops:** não há classe própria. A loja de animais fica dentro da 47.89-0 (comércio varejista de outros produtos, 194.187 unidades em 2024), que mistura dezenas de tipos de loja e foi descartada. A classe de veterinárias é a mais próxima: mede clínicas, e não lojas, mas acompanha o mesmo público.
+- **Idiomas:** é a classe que mais separa cidades. Em MG, 611 dos 853 municípios não têm escola.
+- **Valores ausentes:** nas sete classes testadas em MG só apareceram números e `-` (zero). Nenhum `X` nem `...`.
+- **Volume:** as classes de todas as verticais cabem numa chamada por UF. A de MG, com sete classes e três anos, respondeu em 8,8 s com 0,9 MB.
+
 ## 10. Cenário macro
 
 ### 10.1 Situação atual
