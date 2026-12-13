@@ -4,7 +4,7 @@ Este arquivo vale para qualquer assistente de IA que trabalhe neste repositório
 
 ## Antes de qualquer tarefa
 
-1. Ler [prd.md](prd.md) e [spec.md](spec.md).
+1. Ler [prd.md](prd.md), [spec.md](spec.md) e [PROGRESSO.md](PROGRESSO.md).
 2. Confirmar em qual etapa e camada a tarefa se encaixa.
 3. Se a tarefa contradiz o PRD ou o spec, parar e perguntar.
 
@@ -20,13 +20,15 @@ Este arquivo vale para qualquer assistente de IA que trabalhe neste repositório
 | `docs/` | Prints e imagens usados no README, relatório de exploração das APIs e comparativo de verticais |
 | `sql/` | DDL numerado (`01_schemas_bronze.sql`, `02_silver.sql`, `03_gold.sql`, `04_ops.sql`). Idempotente, rodar em ordem |
 | `exploracao/` | Scripts descartáveis de análise e teste de carga. Não fazem parte do pipeline |
+| `desafio/`, `datacast/` | Material do curso (descrição do desafio, podcast e transcrição). Ficam fora do git |
 
 ## Convenções de nomes
 
 - Schemas: `bronze`, `silver`, `gold`.
 - Tabelas e colunas: `snake_case`, em português, sem acento.
 - Dimensões: `dim_<entidade>`. Fatos: `fato_<assunto>`. Bronze: `<fonte>_raw`.
-- Chaves: `municipio_id` (7 dígitos IBGE), `uf_id` (2 dígitos), `regiao_id`.
+- Chaves: `municipio_id` (7 dígitos IBGE), `uf_id` (2 dígitos), `regiao_id`, `vertical_id` (texto sem acento: `farmacia`, `academia`, `alimentacao`, `idiomas`, `odontologia`, `petshop`).
+- Critérios do ranking: `populacao`, `renda`, `crescimento_estrutural`, `crescimento_recente`, `concorrencia`.
 - Arquivos Python: `snake_case.py`. Funções: verbo no infinitivo (`buscar_populacao`, `achatar_json`).
 - Constantes e variáveis de ambiente: `MAIUSCULAS_COM_UNDERLINE`.
 - Arquivos de prompts: `NN-etapa-assunto.md` (ex.: `01-planejamento-prd.md`).
@@ -37,7 +39,9 @@ Este arquivo vale para qualquer assistente de IA que trabalhe neste repositório
 - Atualizar o `spec.md` no mesmo commit em que alterar o modelo de dados ou uma regra de transformação.
 - Ler credenciais de variáveis de ambiente (`.env`), nunca do código.
 - Gravar na bronze a resposta exata da API, com fonte, endpoint, parâmetros e data de ingestão.
-- Dividir chamadas do IBGE em lotes (estado e ano) e usar `try/except` com timeout.
+- Dividir chamadas do IBGE em lotes de uma UF, com todos os anos juntos e uma variável por vez, e usar `try/except` com timeout.
+- Tratar as seis verticais com o mesmo código. O que muda por vertical fica em dado (`silver.dim_vertical` e `gold.criterios_vertical`), nunca em `if` por vertical.
+- Rodar Python com `uv run`.
 - Tornar os scripts idempotentes: rodar duas vezes não pode duplicar dados.
 - Explicar o que mudou e por quê ao final de cada tarefa.
 - Registrar o prompt relevante em `prompts/` (prompt, o que a IA entregou, o que foi ajustado).
@@ -50,6 +54,10 @@ Este arquivo vale para qualquer assistente de IA que trabalhe neste repositório
 - Alterar o modelo de dados sem atualizar o `spec.md`.
 - Criar tabela na gold que não responda a uma pergunta do `prd.md`.
 - Pedir ao IBGE todos os municípios, todos os anos e várias variáveis numa só chamada.
+- Filtrar o IBGE por região (`N6[N2[...]]`): a chamada do Centro-Oeste devolve municípios do Norte e duplica linhas.
+- Escrever pesos, portes mínimos ou classes do CNAE dentro do código Python ou do Streamlit.
+- Calcular nota ou indicador no Streamlit. A tela só filtra e apresenta o que está na gold.
+- Apresentar a concorrência de clínicas odontológicas e de pet shops sem o aviso de que a medida é aproximada.
 - Fazer `commit --amend`, `push --force` ou reescrever histórico sem pedido explícito.
 - Adicionar dependências sem registrá-las no `requirements.txt`.
 - Inventar dados ou preencher valores ausentes sem regra documentada.

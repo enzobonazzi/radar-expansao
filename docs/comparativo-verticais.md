@@ -1,5 +1,7 @@
 # Farmácia ou academia: comparativo para decidir
 
+> Registro histórico, de 18/11/2026. A decisão mudou em 13/12/2026: o projeto passou a ser individual e o Radar atende as seis verticais do desafio, com a vertical escolhida na tela ([prd.md](../prd.md)). Os pesos de farmácia e academia propostos aqui foram mantidos no PRD. As seções "Pontos para decidir com a dupla" e "Minha leitura" não valem mais.
+
 Rascunho para a conversa com a dupla. Reúne o que a exploração das APIs mostrou sobre cada vertical, com prós, contras e uma proposta de critérios. Os pesos são sugestões para vocês ajustarem, e os filtros usados nos testes são ilustrativos. Os números vêm de [exploracao-apis.md](exploracao-apis.md).
 
 ## Resumo
