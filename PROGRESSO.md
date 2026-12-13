@@ -48,11 +48,12 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: `silver.atualizar()` passou a regravar só as linhas que mudaram.
 - 13/12/2026: dashboard em Streamlit escrito e conferido no navegador. Prints em `docs/img/`.
 - 13/12/2026: teste de idempotência do workflow do n8n (três execuções no mesmo dia, sem registro duplicado) e agendamento passado para diário durante a avaliação.
+- 13/12/2026: revisão externa da entrega, em [docs/avaliacao.md](docs/avaliacao.md). Corrigidos os pontos técnicos: a gold só troca de ano de referência com as 27 UFs completas, a bronze recusa resposta vazia ou fora do formato (no Python e no n8n), a renda não recua para o Censo anterior, a consulta por cidade ganhou busca, todas as cidades e o PIB total, e o ritmo de abertura passou a ser descrito como variação líquida.
 
 ## Situação do banco em 13/12/2026
 
 - 95 MB usados de 500 MB. Eram 68 MB: a transformação regravava todas as linhas da silver a cada execução. Corrigido em 13/12/2026: agora só regrava a linha que mudou.
-- As 18 tabelas existem. A bronze tem 226 lotes: 220 do IBGE (5.571 municípios, população, Censo, renda de 2010 e de 2022, PIB, IPCA e unidades locais das seis verticais) e 6 do BCB (Selic e câmbio desde 2000).
+- As 18 tabelas existem. A bronze tem 228 lotes: 220 do IBGE (5.571 municípios, população, Censo, renda de 2010 e de 2022, PIB, IPCA e unidades locais das seis verticais) e 8 do BCB (Selic e câmbio desde 2000, contando os 2 da primeira atualização pelo n8n).
 - Silver: 5.571 municípios, 128.132 linhas de população, 122.540 de PIB, 11.135 de renda dos dois Censos, 100.260 de unidades locais e 16.934 de indicadores macro.
 - Gold: 5.571 municípios em `indicadores_municipio`, 324 meses em `contexto_macro` e 3.424 linhas em `ranking_expansao` (687 cidades nas verticais com porte mínimo de 50 mil habitantes e 338 nas de 100 mil).
 - Boa Esperança do Norte (MT) é o único município sem PIB, sem renda e sem crescimento, e fica fora dos rankings.
@@ -117,7 +118,8 @@ O ranking roda e os números batem com a exploração de novembro (mediana do PI
 2. Tirar o print de uma execução bem-sucedida do workflow de atualização no n8n e incluir no README. Ele roda todo dia às 06:30.
 6. Depois da avaliação, voltar o agendamento do workflow para semanal.
 3. Revisar os registros de `prompts/`, que foram rascunhados pela IA.
-4. Revisar os 6 slides da apresentação.
+4. Revisar os 6 slides da apresentação e colocar o arquivo ou o link no repositório.
+7. Pontos da revisão externa ainda abertos: contar na silver as linhas rejeitadas por código de município desconhecido, validar a instalação do zero num banco isolado e registrar um teste de leitura da tela em 30 segundos com uma pessoa de fora.
 5. Trocar a senha do banco e atualizá-la no `.env`, na credencial do n8n e no Secret do Streamlit.
 
 ## Pontos de atenção para a transformação

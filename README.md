@@ -74,7 +74,7 @@ A pessoa escolhe o ramo e o recorte (Brasil, região ou estado) e recebe cinco c
 
 ![Recomendação](docs/img/app-recomendacao.png)
 
-As outras abas mostram como a nota é calculada, com os pesos e a justificativa de cada um, os indicadores de cada município e a evolução da Selic, da inflação e do dólar desde 2000.
+As outras abas mostram como a nota é calculada, com os pesos e a justificativa de cada um, os indicadores de qualquer município (com busca pelo nome, PIB total e PIB per capita) e a evolução da Selic, da inflação e do dólar desde 2000.
 
 ![Cenário econômico](docs/img/app-cenario.png)
 
@@ -143,6 +143,8 @@ O n8n roda numa VPS própria. Há três workflows publicados, exportados em [n8n
 - `radar-expansao-atualizacao-semanal`: compara os lotes da bronze com os períodos disponíveis no IBGE e as datas do Banco Central, busca só o que falta, grava o JSON bruto, chama `silver.atualizar()` e `gold.atualizar()` e registra o resultado em `ops.log_execucoes`. É feita só pelo n8n, sem Python. O desenho é semanal, mas ela está agendada para todo dia às 06:30 durante o período de avaliação, para gerar uma evidência por dia.
 - `radar-expansao-ping-registrado`: todo dia às 06:05 consulta o Supabase, para evitar a pausa do plano gratuito por inatividade, e grava `sucesso` ou `erro` em `ops.log_execucoes`.
 - `radar-expansao-ping-diario`: versão anterior do ping, sem registro, às 06:00.
+
+Duas proteções evitam que uma atualização pela metade estrague o resultado. A bronze recusa resposta vazia ou fora do formato, então o lote é buscado de novo na execução seguinte. E a gold só passa a usar um ano novo quando as 27 UFs já têm dado nele.
 
 Buscar só o que é novo evita esgotar o limite de armazenamento. Em 13/12/2026 a atualização rodou três vezes seguidas. A primeira gravou 2 lotes, e as outras duas não gravaram nada, porque o banco recusa um lote com a mesma chave. Nenhuma tabela das três camadas ficou com registro duplicado. Falta o print de uma execução.
 
