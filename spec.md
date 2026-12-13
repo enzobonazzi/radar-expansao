@@ -269,7 +269,7 @@ Workflows no n8n (VPS própria, fuso America/Sao_Paulo):
 | --- | --- | --- |
 | radar-expansao-ping-registrado | Diário, 06:05 | Publicado. Consulta o banco para evitar a pausa e grava `sucesso` ou `erro` em `ops.log_execucoes` |
 | radar-expansao-ping-diario | Diário, 06:00 | Publicado, mas redundante: é a versão anterior, sem registro. Deve ser desativado |
-| radar-expansao-atualizacao-semanal | Semanal, segunda-feira às 06:30 | Publicado em 13/12/2026, depois de uma execução manual com sucesso. Exportado em [n8n/radar-expansao-atualizacao-semanal.json](n8n/radar-expansao-atualizacao-semanal.json) |
+| radar-expansao-atualizacao-semanal | Diário às 06:30 durante o período de avaliação, para gerar uma evidência por dia. O desenho é semanal (segunda-feira às 06:30), e o nome foi mantido | Publicado em 13/12/2026, depois de uma execução manual com sucesso. Exportado em [n8n/radar-expansao-atualizacao-semanal.json](n8n/radar-expansao-atualizacao-semanal.json) |
 
 Passos da atualização semanal:
 
@@ -282,7 +282,9 @@ Passos da atualização semanal:
 
 Os conjuntos do Censo (população, área, crescimento e renda) e as localidades não entram na atualização semanal: só mudam com um novo Censo ou com a criação de municípios, e nesse caso roda-se a carga em Python.
 
-Teste de 13/12/2026 (execução 95657, manual): 2 lotes do BCB gravados, transformação concluída e registro no log, em 7 segundos. O caminho do IBGE não teve lote novo nesse dia. As URLs no formato que o workflow monta foram testadas à parte e responderam.
+Teste de idempotência em 13/12/2026: o workflow rodou três vezes no mesmo dia (execuções 95657, 95686 e 95687). A primeira gravou 2 lotes. As outras duas pediram os mesmos 2 lotes, o banco recusou pela chave de lote e nada foi gravado de novo. Depois das três, a contagem de linhas da bronze, da silver e da gold era a mesma, e nenhuma tabela tinha chave repetida.
+
+Primeira execução (95657, manual): 2 lotes do BCB gravados, transformação concluída e registro no log, em 7 segundos. O caminho do IBGE não teve lote novo nesse dia. As URLs no formato que o workflow monta foram testadas à parte e responderam.
 
 Cuidados:
 

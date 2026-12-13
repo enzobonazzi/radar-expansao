@@ -140,11 +140,11 @@ Fora do git: desafio/ e datacast/ (material do curso), .env e .venv/
 
 O n8n roda numa VPS própria. Há três workflows publicados, exportados em [n8n/](n8n/):
 
-- `radar-expansao-atualizacao-semanal`: toda segunda-feira às 06:30 compara os lotes da bronze com os períodos disponíveis no IBGE e as datas do Banco Central, busca só o que falta, grava o JSON bruto, chama `silver.atualizar()` e `gold.atualizar()` e registra o resultado em `ops.log_execucoes`. É feita só pelo n8n, sem Python.
+- `radar-expansao-atualizacao-semanal`: compara os lotes da bronze com os períodos disponíveis no IBGE e as datas do Banco Central, busca só o que falta, grava o JSON bruto, chama `silver.atualizar()` e `gold.atualizar()` e registra o resultado em `ops.log_execucoes`. É feita só pelo n8n, sem Python. O desenho é semanal, mas ela está agendada para todo dia às 06:30 durante o período de avaliação, para gerar uma evidência por dia.
 - `radar-expansao-ping-registrado`: todo dia às 06:05 consulta o Supabase, para evitar a pausa do plano gratuito por inatividade, e grava `sucesso` ou `erro` em `ops.log_execucoes`.
 - `radar-expansao-ping-diario`: versão anterior do ping, sem registro, às 06:00.
 
-Buscar só o que é novo evita esgotar o limite de armazenamento. A atualização semanal rodou com sucesso em 13/12/2026, em modo manual. Falta o print de uma execução.
+Buscar só o que é novo evita esgotar o limite de armazenamento. Em 13/12/2026 a atualização rodou três vezes seguidas. A primeira gravou 2 lotes, e as outras duas não gravaram nada, porque o banco recusa um lote com a mesma chave. Nenhuma tabela das três camadas ficou com registro duplicado. Falta o print de uma execução.
 
 ## Como eu usei IA neste projeto
 

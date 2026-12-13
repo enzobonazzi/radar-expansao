@@ -47,6 +47,7 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: workflow `radar-expansao-atualizacao-semanal` criado, testado e publicado no n8n (segunda-feira às 06:30). Exportado em `n8n/`.
 - 13/12/2026: `silver.atualizar()` passou a regravar só as linhas que mudaram.
 - 13/12/2026: dashboard em Streamlit escrito e conferido no navegador. Prints em `docs/img/`.
+- 13/12/2026: teste de idempotência do workflow do n8n (três execuções no mesmo dia, sem registro duplicado) e agendamento passado para diário durante a avaliação.
 
 ## Situação do banco em 13/12/2026
 
@@ -113,7 +114,8 @@ O ranking roda e os números batem com a exploração de novembro (mediana do PI
 
 ## O que falta para a entrega
 
-2. Tirar o print de uma execução bem-sucedida do workflow semanal no n8n e incluir no README. A primeira execução agendada é em 14/12/2026, às 06:30.
+2. Tirar o print de uma execução bem-sucedida do workflow de atualização no n8n e incluir no README. Ele roda todo dia às 06:30.
+6. Depois da avaliação, voltar o agendamento do workflow para semanal.
 3. Revisar os registros de `prompts/`, que foram rascunhados pela IA.
 4. Revisar os 6 slides da apresentação.
 5. Trocar a senha do banco e atualizá-la no `.env`, na credencial do n8n e no Secret do Streamlit.

@@ -6,11 +6,8 @@
         "rule": {
           "interval": [
             {
-              "field": "weeks",
-              "weeksInterval": 1,
-              "triggerAtDay": [
-                1
-              ],
+              "field": "days",
+              "daysInterval": 1,
               "triggerAtHour": 6,
               "triggerAtMinute": 30
             }
@@ -18,7 +15,7 @@
         }
       },
       "id": "5e446b7d-d38c-454f-a514-6d43f5b5dc25",
-      "name": "Toda segunda as 06:30",
+      "name": "Todo dia as 06:30",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.4,
       "position": [
@@ -257,17 +254,6 @@
     }
   ],
   "connections": {
-    "Toda segunda as 06:30": {
-      "main": [
-        [
-          {
-            "node": "Ler estado do banco",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Ler estado do banco": {
       "main": [
         [
@@ -368,6 +354,17 @@
         [
           {
             "node": "Registrar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Todo dia as 06:30": {
+      "main": [
+        [
+          {
+            "node": "Ler estado do banco",
             "type": "main",
             "index": 0
           }
