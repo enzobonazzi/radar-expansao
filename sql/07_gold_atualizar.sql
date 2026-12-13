@@ -49,6 +49,19 @@ begin
           from silver.fato_renda_censo
          where renda_domiciliar_per_capita is not null
          order by municipio_id, ano desc
+    ), renda_anterior as (        -- a mesma medida no Censo anterior
+        select distinct on (f.municipio_id) f.municipio_id, f.ano, f.renda_domiciliar_per_capita
+          from silver.fato_renda_censo f
+          join renda r on r.municipio_id = f.municipio_id and f.ano < r.ano
+         where f.renda_domiciliar_per_capita > 0
+         order by f.municipio_id, f.ano desc
+    ), inflacao as (              -- IPCA acumulado entre julho dos dois Censos (mês de referência da renda)
+        select p.ano_anterior, p.ano, (exp(sum(ln(1 + m.valor / 100))) - 1) * 100 as inflacao_pct
+          from (select distinct ra.ano as ano_anterior, r.ano from renda r join renda_anterior ra using (municipio_id)) p
+          join silver.fato_macro m on m.indicador = 'ipca' and m.valor is not null
+                                  and m.data > make_date(p.ano_anterior, 7, 1) and m.data <= make_date(p.ano, 7, 1)
+         group by p.ano_anterior, p.ano
+        having count(*) = (p.ano - p.ano_anterior) * 12      -- sem todos os meses, fica nulo
     ), variacao_pib as (          -- variação do PIB nominal de um ano para o seguinte, em %
         select a.municipio_id, a.ano, (a.pib_mil_reais / nullif(b.pib_mil_reais, 0) - 1) * 100 as variacao_pct
           from silver.fato_pib a
@@ -70,7 +83,9 @@ begin
         (municipio_id, municipio, uf, regiao, populacao, ano_populacao, pib_mil_reais, ano_pib,
          populacao_pib, populacao_pib_interpolada, pib_per_capita, pib_per_capita_media_uf,
          crescimento_estrutural_aa, crescimento_recente_aa,
-         renda_domiciliar_per_capita, ano_renda, oscilacao_pib)
+         renda_domiciliar_per_capita, ano_renda, oscilacao_pib,
+         renda_anterior, ano_renda_anterior, renda_variacao_nominal_pct,
+         inflacao_entre_censos_pct, renda_variacao_real_pct)
     select m.municipio_id, m.nome, e.sigla, r.nome,
            pr.populacao, pr.ano,
            p.pib_mil_reais, p.ano,
@@ -81,7 +96,11 @@ begin
            case when pr.ano > 2022 and c.populacao > 0
                 then round(((power(pr.populacao::numeric / c.populacao, 1.0 / (pr.ano - 2022)) - 1) * 100)::numeric, 4)
            end,
-           rd.renda_domiciliar_per_capita, rd.ano, round(o.oscilacao_pib, 2)
+           rd.renda_domiciliar_per_capita, rd.ano, round(o.oscilacao_pib, 2),
+           ra.renda_domiciliar_per_capita, ra.ano,
+           round((rd.renda_domiciliar_per_capita / ra.renda_domiciliar_per_capita - 1) * 100, 1),
+           round(inf.inflacao_pct, 1),
+           round(((rd.renda_domiciliar_per_capita / ra.renda_domiciliar_per_capita) / (1 + inf.inflacao_pct / 100) - 1) * 100, 1)
       from silver.dim_municipio m
       join silver.dim_estado e using (uf_id)
       join silver.dim_regiao r using (regiao_id)
@@ -91,6 +110,8 @@ begin
       left join media_uf mu using (uf_id)
       left join renda rd using (municipio_id)
       left join oscilacao o using (municipio_id)
+      left join renda_anterior ra using (municipio_id)
+      left join inflacao inf on inf.ano_anterior = ra.ano and inf.ano = rd.ano
       left join silver.fato_crescimento_censo cc on cc.municipio_id = m.municipio_id and cc.ano_final = 2022;
 
     -- 2. Contexto macro (perguntas 6, 7, 8 e 10) -----------------------------

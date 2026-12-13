@@ -74,11 +74,12 @@ create table if not exists silver.fato_crescimento_censo (
     primary key (municipio_id, ano_final)
 );
 
--- Rendimento domiciliar per capita médio do Censo 2022 (agregado 10295, variável 13431).
--- É a renda de quem mora na cidade, em R$ por mês. O PIB per capita não mede isso.
+-- Rendimento domiciliar per capita médio dos Censos: 2022 (agregado 10295, variável 13431)
+-- e 2010 (agregado 3578, variável 2012). É a renda de quem mora na cidade, em R$ por mês,
+-- em valores da época. O PIB per capita não mede isso.
 create table if not exists silver.fato_renda_censo (
     municipio_id                 integer  not null references silver.dim_municipio (municipio_id),
-    ano                          smallint not null,            -- 2022
+    ano                          smallint not null,            -- 2010 ou 2022
     renda_domiciliar_per_capita  numeric,                      -- R$ por mês
     bronze_id                    bigint   not null,
     primary key (municipio_id, ano)

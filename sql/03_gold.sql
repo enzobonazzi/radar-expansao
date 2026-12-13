@@ -20,6 +20,11 @@ create table if not exists gold.indicadores_municipio (
     crescimento_recente_aa     numeric,            -- Censo 2022 a estimativa mais recente, % ao ano
     renda_domiciliar_per_capita numeric,           -- Censo, R$ por mês: a renda de quem mora na cidade
     ano_renda                  smallint,
+    renda_anterior             numeric,            -- a mesma medida no Censo anterior, em valores da época
+    ano_renda_anterior         smallint,
+    renda_variacao_nominal_pct numeric,            -- variação entre os dois Censos, sem descontar a inflação
+    inflacao_entre_censos_pct  numeric,            -- IPCA acumulado entre julho dos dois anos
+    renda_variacao_real_pct    numeric,            -- variação descontada a inflação
     oscilacao_pib              numeric,            -- desvio padrão das 10 últimas variações anuais do PIB, em pontos percentuais
     atualizado_em              timestamptz not null default now()
 );
@@ -94,6 +99,11 @@ alter table gold.contexto_macro add column if not exists sinal_momento text
 alter table gold.indicadores_municipio add column if not exists renda_domiciliar_per_capita numeric;
 alter table gold.indicadores_municipio add column if not exists ano_renda smallint;
 alter table gold.indicadores_municipio add column if not exists oscilacao_pib numeric;
+alter table gold.indicadores_municipio add column if not exists renda_anterior numeric;
+alter table gold.indicadores_municipio add column if not exists ano_renda_anterior smallint;
+alter table gold.indicadores_municipio add column if not exists renda_variacao_nominal_pct numeric;
+alter table gold.indicadores_municipio add column if not exists inflacao_entre_censos_pct numeric;
+alter table gold.indicadores_municipio add column if not exists renda_variacao_real_pct numeric;
 alter table gold.ranking_expansao add column if not exists valor_estabilidade_economica numeric;
 alter table gold.ranking_expansao add column if not exists nota_estabilidade_economica numeric;
 alter table gold.ranking_expansao add column if not exists valor_ritmo_abertura numeric;

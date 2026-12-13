@@ -15,15 +15,25 @@ AGREGADOS_MUNICIPAIS = {
     "crescimento_censo": ("4709", "10605"),
     "pib": ("5938", "37"),
     "renda_censo": ("10295", "13431"),  # rendimento domiciliar per capita médio, em R$ por mês
+    "renda_censo_2010": ("3578", "2012"),  # a mesma medida no Censo 2010
 }
-# Conjuntos do Censo: só existe o período 2022.
-CONJUNTOS_DO_CENSO = ("populacao_censo", "area_censo", "crescimento_censo", "renda_censo")
-# Conjuntos que exigem classificação. Na renda, são os totais de sexo, cor ou raça e idade.
-CLASSIFICACOES_MUNICIPAIS = {"renda_censo": "2[6794]|86[95251]|58[95253]"}
+# Conjuntos do Censo: cada um só tem um período.
+PERIODOS_DO_CENSO = {
+    "populacao_censo": ["2022"],
+    "area_censo": ["2022"],
+    "crescimento_censo": ["2022"],
+    "renda_censo": ["2022"],
+    "renda_censo_2010": ["2010"],
+}
+# Conjuntos que exigem classificação. Na renda, são os totais de cada classificação da tabela.
+CLASSIFICACOES_MUNICIPAIS = {
+    "renda_censo": "2[6794]|86[95251]|58[95253]",  # sexo, cor ou raça e idade
+    "renda_censo_2010": "1[6795]|386[9680]",  # situação do domicílio e classe de rendimento
+}
 AGREGADO_UNIDADES_LOCAIS = ("9528", "706")  # CEMPRE
 CLASSIFICACAO_CNAE = "12762"
-AGREGADO_IPCA = ("7060", "63")
-CLASSIFICACAO_IPCA = "315[7169]"  # índice geral
+AGREGADO_IPCA = ("1737", "63")  # série histórica, variação mensal
+IPCA_PRIMEIRO_PERIODO = "200001"  # mesmo início da Selic e do câmbio
 
 
 def listar_periodos(agregado):
@@ -55,9 +65,7 @@ def montar_lotes_municipais(ufs, ids_cnae):
     """Todos os lotes por município: 27 chamadas por conjunto."""
     lotes = []
     for conjunto, (agregado, variavel) in AGREGADOS_MUNICIPAIS.items():
-        periodos = listar_periodos(agregado)
-        if conjunto in CONJUNTOS_DO_CENSO:
-            periodos = ["2022"]
+        periodos = PERIODOS_DO_CENSO.get(conjunto) or listar_periodos(agregado)
         classificacao = CLASSIFICACOES_MUNICIPAIS.get(conjunto)
         for uf in ufs:
             lotes.append(montar_lote_agregado(conjunto, agregado, variavel, periodos, f"N6[N3[{uf}]]", classificacao))
@@ -72,6 +80,7 @@ def montar_lotes_municipais(ufs, ids_cnae):
 
 
 def montar_lote_ipca():
-    """IPCA mensal do Brasil, todos os meses disponíveis numa chamada."""
+    """IPCA mensal do Brasil, de IPCA_PRIMEIRO_PERIODO em diante, numa chamada."""
     agregado, variavel = AGREGADO_IPCA
-    return montar_lote_agregado("ipca", agregado, variavel, listar_periodos(agregado), "N1[all]", CLASSIFICACAO_IPCA)
+    periodos = [periodo for periodo in listar_periodos(agregado) if periodo >= IPCA_PRIMEIRO_PERIODO]
+    return montar_lote_agregado("ipca", agregado, variavel, periodos, "N1[all]")

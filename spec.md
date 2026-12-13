@@ -52,7 +52,8 @@ Base: `https://servicodados.ibge.gov.br`
 | Crescimento Censo 2010 → 2022 | `/api/v3/agregados/4709/periodos/2022/variaveis/10605?localidades=N6[N3[{uf}]]` | Taxa de crescimento geométrico anual (%), limites de 2010 compatibilizados. Cobre 5.570 municípios, sem ausentes. A variável 5936 traz a variação absoluta |
 | PIB dos municípios (mil reais) | `/api/v3/agregados/5938/periodos/{anos}/variaveis/37?localidades=N6[N3[{uf}]]` | Último ano: 2023 (defasagem de 3 anos). Boa Esperança do Norte (MT) não tem PIB |
 | Renda, Censo 2022 | `/api/v3/agregados/10295/periodos/2022/variaveis/13431?localidades=N6[N3[{uf}]]&classificacao=2[6794]\|86[95251]\|58[95253]` | Rendimento nominal médio mensal domiciliar per capita, em R$. A classificação pede os totais de sexo, cor ou raça e idade, e é obrigatória. Cobre 5.570 municípios, sem ausentes. A variável 13534 traz a mediana (não carregada) |
-| IPCA mensal (Brasil) | `/api/v3/agregados/7060/periodos/{periodos}/variaveis/63?localidades=N1[all]&classificacao=315[7169]` | Série desde jan/2020. Para histórico maior, a tabela 1737 (não testada) |
+| Renda, Censo 2010 | `/api/v3/agregados/3578/periodos/2010/variaveis/2012?localidades=N6[N3[{uf}]]&classificacao=1[6795]\|386[9680]` | A mesma medida no Censo anterior, em valores de 2010. A classificação pede os totais de situação do domicílio e de classe de rendimento. Cobre 5.565 municípios: os criados depois de 2010 não têm o dado. Só referência, fora da nota |
+| IPCA mensal (Brasil) | `/api/v3/agregados/1737/periodos/{periodos}/variaveis/63?localidades=N1[all]` | Série histórica, desde dez/1979. Carregada de jan/2000 em diante, para acompanhar a Selic e o câmbio. A tabela 7060, usada antes, só começa em jan/2020, e os valores das duas coincidem |
 | Concorrência: unidades locais por CNAE (CEMPRE) | `/api/v3/agregados/9528/periodos/{anos}/variaveis/706?localidades=N6[N3[{uf}]]&classificacao=12762[{ids}]` | Anos 2022 a 2024. `{ids}` são as classes das seis verticais, separadas por vírgula, numa chamada só por UF (seção 2.3). A tabela 6450 cobre 2006 a 2021, mas **não se emenda** com a 9528, e não é carregada. `-` é zero pela convenção do IBGE |
 
 Detalhes e números da exploração em [docs/exploracao-apis.md](docs/exploracao-apis.md).
@@ -127,7 +128,8 @@ Conjuntos e formato da chave:
 | `crescimento_censo` | 4709 / 10605 | idem |
 | `pib` | 5938 / 37 | idem |
 | `renda_censo` | 10295 / 13431 | idem, com `\|<classificação>` no fim |
-| `ipca` | 7060 / 63 | idem, com `\|<classificação>` no fim |
+| `renda_censo_2010` | 3578 / 2012 | idem, com `\|<classificação>` no fim |
+| `ipca` | 1737 / 63 | idem. O lote antigo da 7060 continua na bronze, com a classificação no fim da chave |
 | `unidades_locais` | 9528 / 706 | idem, com `\|<classificação>` no fim |
 | `selic`, `cambio` | SGS 432 e 10813 | `<conjunto>\|<data inicial>\|<data final>`, datas em `AAAA-MM-DD` |
 
@@ -154,7 +156,7 @@ Fatos
 | silver.fato_populacao | município + ano + origem | populacao (integer, nulo se ausente), origem (`estimativa` ou `censo`). A origem é necessária porque 2022 é Censo e as estimativas mudam de base entre 2021 e 2024 |
 | silver.fato_pib | município + ano | pib_mil_reais (numeric, nulo se ausente) |
 | silver.fato_crescimento_censo | município + ano_final (2022) | taxa_aa_pct (taxa geométrica anual Censo 2010 a 2022, agregado 4709 / 10605) |
-| silver.fato_renda_censo | município + ano (2022) | renda_domiciliar_per_capita (R$ por mês, agregado 10295 / 13431) |
+| silver.fato_renda_censo | município + ano (2010 ou 2022) | renda_domiciliar_per_capita (R$ por mês, em valores da época. Agregados 10295 / 13431 e 3578 / 2012) |
 | silver.fato_unidades_locais | município + ano + cnae | unidades (integer: `-` vira 0, `X` e `...` viram nulo), cnae_id, serie (só `9528`). A descrição da classe fica em `dim_vertical` |
 | silver.fato_macro | indicador + data | indicador (`selic`, `cambio`, `ipca`), valor (numeric) |
 
@@ -169,7 +171,7 @@ Cada tabela silver guarda `bronze_id` de origem para rastreabilidade.
 | gold.ranking_expansao | 9 | vertical + município |
 | gold.criterios_vertical | 9 (a explicação de como o ranking foi calculado) | vertical + critério |
 
-`gold.indicadores_municipio`: municipio_id, municipio, uf, regiao, populacao, ano_populacao, pib_mil_reais, ano_pib, populacao_pib, populacao_pib_interpolada, pib_per_capita, pib_per_capita_media_uf, crescimento_estrutural_aa, crescimento_recente_aa, renda_domiciliar_per_capita, ano_renda, oscilacao_pib, atualizado_em.
+`gold.indicadores_municipio`: municipio_id, municipio, uf, regiao, populacao, ano_populacao, pib_mil_reais, ano_pib, populacao_pib, populacao_pib_interpolada, pib_per_capita, pib_per_capita_media_uf, crescimento_estrutural_aa, crescimento_recente_aa, renda_domiciliar_per_capita, ano_renda, oscilacao_pib, renda_anterior, ano_renda_anterior, renda_variacao_nominal_pct, inflacao_entre_censos_pct, renda_variacao_real_pct, atualizado_em.
 
 `gold.contexto_macro`: mes, selic_meta, selic_var_12m (pontos percentuais), cambio_medio, cambio_var_12m_pct, ipca_mensal, ipca_12m, sinal_momento (`favoravel`, `atencao` ou `cautela`), atualizado_em.
 
@@ -225,6 +227,7 @@ Duas funções de apoio ficam no mesmo arquivo da silver: `silver.para_numero(te
    - Nunca calcular crescimento atravessando a mudança de base das estimativas (de 2021 ou antes para 2024 ou depois): isso gera crescimento negativo e extremos irreais (mediana de -0,28% ao ano contra +0,72% a partir do Censo).
    - As duas janelas entram no ranking como critérios separados, cada uma com o próprio peso.
 4. Renda: `renda_domiciliar_per_capita` é o valor do Censo mais recente, sem cálculo. `ano_renda` guarda o ano.
+   - Evolução da renda, só como referência para a tela (não entra na nota): `renda_anterior` é o valor do Censo anterior, `renda_variacao_nominal_pct` compara os dois, `inflacao_entre_censos_pct` é o IPCA acumulado de agosto do ano anterior a julho do ano mais recente (julho é o mês de referência da renda nos dois Censos, e deu 106,1% entre 2010 e 2022) e `renda_variacao_real_pct` é `(1 + nominal) / (1 + inflação) - 1`. Sem todos os meses de IPCA no intervalo, a inflação e a variação real ficam nulas.
 5. Oscilação do PIB (`oscilacao_pib`): variação percentual do PIB nominal de cada ano sobre o anterior, e depois o desvio padrão amostral das 10 últimas variações (2014 a 2023). Município sem as 10 variações fica nulo.
 6. Contexto macro: último valor do mês para a Selic, média mensal para o câmbio, IPCA já mensal e acumulado de 12 meses. Variações de 12 meses comparam o mês com o mesmo mês do ano anterior.
 7. Sinal de momento `[PROPOSTA]`: conta quantas condições valem no mês: `selic_var_12m > 0`, `ipca_12m > 4,5` e `cambio_var_12m_pct > 10`. Zero: `favoravel`. Uma: `atencao`. Duas ou três: `cautela`.
@@ -313,16 +316,16 @@ Observação de ambiente: em máquinas Windows com o Controle de Aplicativo Inte
 
 ## 9. Hospedagem e capacidade
 
-Situação do Supabase em 13/12/2026, com as três camadas carregadas: 92 MB usados de 500 MB (18%). Eram 68 MB depois da primeira transformação: cada execução de `silver.atualizar()` regrava todas as linhas, e o espaço das versões antigas fica reservado para as próximas gravações, sem crescer a cada vez na mesma proporção. Acompanhar esse número nas primeiras execuções semanais. Nenhuma pausa por inatividade desde 19/11/2026.
+Situação do Supabase em 13/12/2026, com as três camadas carregadas: 95 MB usados de 500 MB (19%). Eram 68 MB depois da primeira transformação: cada execução de `silver.atualizar()` regrava todas as linhas, e o espaço das versões antigas fica reservado para as próximas gravações, sem crescer a cada vez na mesma proporção. Acompanhar esse número nas primeiras execuções semanais. Nenhuma pausa por inatividade desde 19/11/2026.
 
 | Tabela | Linhas | Tamanho |
 | --- | --- | --- |
-| bronze (as duas tabelas) | 198 lotes | cerca de 4 MB |
+| bronze (as duas tabelas) | 226 lotes | cerca de 4 MB |
 | silver.fato_populacao | 128.132 | 28 MB |
 | silver.fato_pib | 122.540 | 20 MB |
 | silver.fato_unidades_locais | 100.260 | 19 MB |
-| silver.fato_macro | 16.694 | 3 MB |
-| silver.fato_renda_censo | 5.570 | 0,5 MB |
+| silver.fato_macro | 16.934 | 3 MB |
+| silver.fato_renda_censo | 11.135 | 1 MB |
 | gold.indicadores_municipio | 5.571 | 1,8 MB |
 | gold.ranking_expansao | 3.424 | 1,6 MB |
 | gold.contexto_macro | 324 | menos de 1 MB |

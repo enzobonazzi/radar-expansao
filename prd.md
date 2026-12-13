@@ -93,6 +93,8 @@ São sete critérios, em três grupos: o tamanho do mercado, o histórico da cid
 
 Por que a renda vem do Censo, e não do PIB per capita: o PIB mede o que a cidade produz, e não o que o morador ganha. Parauapebas (PA) tem PIB per capita de R$ 93 mil, maior que o de Florianópolis (R$ 56 mil), mas a renda mensal por pessoa é de R$ 1.322 contra R$ 3.636. O PIB per capita continua na base de consulta (perguntas 3 a 5), fora da nota.
 
+A evolução da renda também fica fora da nota e aparece só como referência: a tela mostra a renda de 2010, a de 2022 e a inflação do período (106,1%), para a pessoa ver se a renda da cidade ganhou ou perdeu poder de compra. Ela não é critério porque cidades de renda baixa crescem mais em porcentagem, e a nota passaria a premiá-las.
+
 Por que a estabilidade econômica: a mediana da oscilação nas cidades com mais de 50 mil habitantes é 7,6. Maricá (RJ) tem 64,1 e Parauapebas 37,3. Uma economia que depende de um setor só é um risco para quem assina um contrato de aluguel de 10 anos.
 
 ### 5.3 Pesos por vertical
@@ -142,7 +144,7 @@ O Radar é um aplicativo de negócios, e não um painel técnico. Quem abre é u
 - **Leituras prontas:** além dos números, a tela diz o que eles significam para aquele ramo. Por exemplo: "poucas academias para o tamanho da cidade" ou "o dólar subiu 12% em 12 meses, o que encarece equipamento importado".
 - **Momento:** o sinal de favorável, atenção ou cautela aparece junto da recomendação.
 - **Confiança no dado:** a tela mostra a data da última atualização, o ano de cada indicador e os avisos de medida aproximada. A atualização é automática e semanal.
-- **Consulta:** quem quiser se aprofundar encontra os indicadores de cada município e a evolução de Selic, câmbio e IPCA.
+- **Consulta:** quem quiser se aprofundar encontra os indicadores de cada município, a evolução da renda entre 2010 e 2022 comparada com a inflação e a evolução de Selic, câmbio e IPCA desde 2000.
 
 ## 6. Escopo
 
@@ -185,7 +187,7 @@ O Radar é um aplicativo de negócios, e não um painel técnico. Quem abre é u
 | Quebra de série da população | Estimativas até 2021 e de 2024 em diante têm bases diferentes, e 2022 é Censo | Nunca calcular crescimento atravessando a quebra |
 | Crescimento recente é estimado | Os anos depois do Censo 2022 são projeção do IBGE | Mostrar também o crescimento estrutural e dizer na tela qual é qual |
 | PIB per capita não é renda | Cidades industriais e de royalties têm PIB per capita muito acima da renda do morador | A nota usa o rendimento domiciliar do Censo. O PIB per capita fica só na base de consulta |
-| Renda é de 2022 | O rendimento por município só sai no Censo, a cada dez anos | Dizer o ano na tela |
+| Renda é de 2022 | O rendimento por município só sai no Censo, a cada dez anos. O histórico tem só dois pontos, 2010 e 2022 | Dizer o ano na tela e mostrar a evolução ao lado da inflação do período |
 | Oscilação usa PIB nominal | A variação anual inclui a inflação do ano | A inflação é a mesma para todas as cidades, então a comparação entre elas vale |
 | Ritmo de abertura tem leitura dupla | Muita abertura pode ser corrida de concorrentes ou mercado aquecido | Peso baixo (5) e as duas leituras ditas na tela |
 | Concorrência aproximada em duas verticais | O CEMPRE só chega à classe do CNAE. Clínica odontológica vem junto com consultório médico, e pet shop não tem classe própria | Usar a classe mais próxima, dar peso menor ao critério e marcar a medida como aproximada na tela |

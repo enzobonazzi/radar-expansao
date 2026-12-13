@@ -148,6 +148,9 @@ begin
             select localidade_id::integer as municipio_id, periodo::smallint as ano,
                    silver.para_numero(valor) as renda, bronze_id, ingerido_em
               from silver.achatar_ibge('renda_censo') where periodo ~ '^[0-9]{4}$'
+            union all
+            select localidade_id::integer, periodo::smallint, silver.para_numero(valor), bronze_id, ingerido_em
+              from silver.achatar_ibge('renda_censo_2010') where periodo ~ '^[0-9]{4}$'
            ) x
       join silver.dim_municipio d using (municipio_id)
      order by x.municipio_id, x.ano, x.ingerido_em desc, x.bronze_id desc
