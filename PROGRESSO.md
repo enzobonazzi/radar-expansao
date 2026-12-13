@@ -100,6 +100,7 @@ O ranking roda e os números batem com a exploração de novembro (mediana do PI
 - 13/12/2026: o ranking tem sete critérios (população, renda, crescimento estrutural, crescimento recente, estabilidade econômica, concorrência e ritmo de abertura). A renda vem do Censo 2022, e o peso dela varia por ramo (5 em farmácias, 20 a 30 nos outros). Pesos validados.
 - 13/12/2026: o ritmo de abertura entra na nota como "menos é melhor", com peso 5.
 - 13/12/2026: a evolução da renda (2010 a 2022) e a inflação do período aparecem só como referência na tela. Não são critério da nota.
+- 13/12/2026: cidades que fogem do padrão (como Boa Vista e Manaus em academias, com renda baixa) continuam na lista e ganham observações no cartão, em qualquer ramo. Não há renda mínima.
 
 ## Decisões pendentes
 
@@ -119,7 +120,6 @@ Outras:
 
 ## Próximos passos, em ordem
 
-1. Olhar o topo de cada vertical e decidir se academias precisam de um piso de renda.
 2. Tirar o print de uma execução do workflow semanal no n8n e conferir a primeira execução agendada (segunda-feira, 14/12/2026, às 06:30) em `ops.log_execucoes`.
 3. Publicar o dashboard no Streamlit Cloud (app em `src/app/main.py`, `DATABASE_URL` nos Secrets) e revisar os textos da tela.
 4. Completar o README (prints, link, seção de IA), revisar os registros de `prompts/` e montar os 6 slides.
