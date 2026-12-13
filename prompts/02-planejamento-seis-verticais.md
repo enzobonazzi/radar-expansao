@@ -136,3 +136,14 @@ O workflow `radar-expansao-atualizacao-semanal`, criado pelo conector do n8n: l�
 A IA mudou dois pontos do desenho que estava no spec. A comparação passou a ser com os lotes da bronze, e não com o último período da silver, para que um lote que falhou seja buscado de novo na semana seguinte. E a consulta ao Banco Central passou a incluir a última data salva, porque na segunda-feira cedo o intervalo ficaria sem cotação e a API devolveria erro.
 
 Limite do teste: o caminho do IBGE não gravou lote, porque não havia período novo no dia.
+
+## 11. Dashboard em Streamlit
+
+### Prompt
+> pode fazer commit e push e seguir
+
+### O que a IA entregou
+O app em `src/app/main.py`, seguindo a seção 5.6 do PRD: escolha do ramo e do recorte, cinco cidades com os três motivos mais fortes e um ponto de atenção, sinal de momento no topo, e abas com o cálculo da nota, a consulta por cidade e a evolução de Selic, inflação e dólar. A IA abriu o app no navegador e conferiu as abas.
+
+### O que foi ajustado
+Para a tela ler só a gold, a IA criou a visão `gold.verticais`. As frases dos motivos são montadas na tela com os valores e as notas já gravados, sem recalcular nada. Os textos da tela são da IA e ainda não foram revisados pela pessoa.

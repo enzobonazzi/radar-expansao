@@ -20,7 +20,7 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 | 4. Silver | Concluída | `silver.atualizar()` em `sql/06`, rodada em 13/12/2026. Nenhum fato sem `bronze_id` válido |
 | 5. Gold | Concluída | `gold.atualizar()` em `sql/07`, rodada em 13/12/2026, com o ranking das seis verticais em sete critérios |
 | 6. n8n | Parcial | Ping registrado e atualização semanal publicados. A semanal rodou uma vez, manual, com sucesso (execução 95657). Falta o print de uma execução |
-| 7. Streamlit | Não iniciada | Seleção de vertical e recorte, 5 cidades com justificativa, base de consulta e contexto macro |
+| 7. Streamlit | Parcial | App em `src/app/main.py`, rodando local: ramo e recorte, 5 cidades com motivos, cálculo da nota, consulta por cidade e cenário econômico. Falta publicar no Streamlit Cloud |
 | 8. GitHub e README | Em andamento | README atualizado para o novo escopo. Faltam prints e o link do app |
 | Apresentação (6 slides) | Não iniciada | |
 
@@ -46,6 +46,7 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: renda do Censo 2010 carregada como referência, com a variação nominal e real até 2022. O IPCA passou a vir da série histórica (tabela 1737), desde 2000.
 - 13/12/2026: workflow `radar-expansao-atualizacao-semanal` criado, testado e publicado no n8n (segunda-feira às 06:30). Exportado em `n8n/`.
 - 13/12/2026: `silver.atualizar()` passou a regravar só as linhas que mudaram.
+- 13/12/2026: dashboard em Streamlit escrito e conferido no navegador. Prints em `docs/img/`.
 
 ## Situação do banco em 13/12/2026
 
@@ -120,7 +121,7 @@ Outras:
 
 1. Olhar o topo de cada vertical e decidir se academias precisam de um piso de renda.
 2. Tirar o print de uma execução do workflow semanal no n8n e conferir a primeira execução agendada (segunda-feira, 14/12/2026, às 06:30) em `ops.log_execucoes`.
-3. Construir o dashboard em `src/app/` e publicá-lo no Streamlit Cloud.
+3. Publicar o dashboard no Streamlit Cloud (app em `src/app/main.py`, `DATABASE_URL` nos Secrets) e revisar os textos da tela.
 4. Completar o README (prints, link, seção de IA), revisar os registros de `prompts/` e montar os 6 slides.
 
 ## Pontos de atenção para a transformação
