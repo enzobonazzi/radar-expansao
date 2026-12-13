@@ -19,9 +19,9 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 | 3. Bronze | Concluída | Carga inicial em `src/ingestao/`, rodada no Supabase em 13/12/2026, sem falhas pendentes. A bronze tem 228 lotes, contando os 2 da primeira atualização pelo n8n |
 | 4. Silver | Concluída | `silver.atualizar()` em `sql/06`, rodada em 13/12/2026. Nenhum fato sem `bronze_id` válido |
 | 5. Gold | Concluída | `gold.atualizar()` em `sql/07`, rodada em 13/12/2026, com o ranking das seis verticais em sete critérios |
-| 6. n8n | Parcial | Ping registrado e atualização semanal publicados. A de atualização rodou seis vezes em 13/12/2026, em modo manual: cinco com sucesso e uma com erro registrado, por falha da API do Banco Central. Falta o print de uma execução agendada |
+| 6. n8n | Concluída | Ping registrado e atualização publicados. A de atualização rodou dez vezes em 13/12/2026, em modo manual: sete com sucesso e três com erro registrado, por falha da API do Banco Central. Prints da execução 95787 no README. Opcional: trocar pelo print de uma execução agendada |
 | 7. Streamlit | Parcial | App em `src/app/main.py`, publicado no Streamlit Cloud: ramo e recorte, até 5 cidades com motivos e observações, cálculo da nota, consulta por cidade e cenário econômico. Layout responsivo. Link: <https://radar-expansao-xperiun.streamlit.app/> |
-| 8. GitHub e README | Parcial | README revisado, com prints e link do app. Falta o print do n8n |
+| 8. GitHub e README | Concluída | README revisado, com prints do app e do n8n, link do app e apresentação |
 | Apresentação (6 slides) | Rascunho | Em `entrega/Radar de Expansão.pptx`. Falta a revisão de quem conduz o projeto |
 
 ## O que já foi feito
@@ -117,7 +117,7 @@ O ranking roda e os números batem com a exploração de novembro (mediana do PI
 
 ## O que falta para a entrega
 
-2. Tirar o print de uma execução bem-sucedida do workflow de atualização no n8n e incluir no README. Ele roda todo dia às 06:30.
+2. Opcional: acrescentar ao README o print de uma execução agendada do workflow (ele roda todo dia às 06:30). Os prints atuais são de uma execução manual.
 6. Depois da avaliação, voltar o agendamento do workflow para semanal.
 3. Revisar os registros de `prompts/`, que foram rascunhados pela IA.
 4. Revisar os 6 slides da apresentação, que estão em `entrega/`. Em 13/12/2026 os textos foram ajustados (agendamento diário temporário, data do cenário econômico) e os seis slides foram conferidos em imagem, renderizados pelo PowerPoint.

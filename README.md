@@ -151,7 +151,15 @@ O n8n roda numa VPS própria. Há três workflows publicados, exportados em [n8n
 
 Duas proteções evitam que uma atualização pela metade estrague o resultado. A bronze recusa resposta vazia, fora do formato ou sem um dos períodos pedidos, então o lote é buscado de novo na execução seguinte. E a gold só passa a usar um ano novo quando as 27 UFs já têm dado nele (no cadastro de empresas, as 27 UFs em todas as classes).
 
-Buscar só o que é novo evita esgotar o limite de armazenamento. Em 13/12/2026 a atualização rodou seis vezes. A primeira gravou 2 lotes, e quatro não gravaram nada, porque o banco recusa um lote com a mesma chave. Uma terminou com erro registrado no log, porque a API do Banco Central não respondeu: a seguinte, um minuto depois, passou. Nenhuma tabela das três camadas ficou com registro duplicado. Falta o print de uma execução.
+Buscar só o que é novo evita esgotar o limite de armazenamento. Execução bem-sucedida de 13/12/2026 (número 95787 no n8n, linha 48 de `ops.log_execucoes`). Todos os nós terminaram em verde:
+
+![Execução do workflow de atualização no n8n](docs/img/n8n-01.png)
+
+O último nó grava o resumo no banco: 2 lotes pedidos, nenhum gravado de novo porque os 2 já existiam, nenhuma falha, e a transformação concluída com 3.424 linhas no ranking.
+
+![Saída do nó final, com status sucesso](docs/img/n8n-02.png)
+
+Em 13/12/2026 a atualização rodou dez vezes, todas em modo manual: sete com sucesso e três com erro registrado no log, nas três porque a API do Banco Central estava fora do ar (respondeu 503 também em chamadas diretas). A primeira execução gravou 2 lotes, e as outras não gravaram nada de novo, porque o banco recusa um lote com a mesma chave. Nenhuma tabela das três camadas ficou com registro duplicado.
 
 ## Como eu usei IA neste projeto
 
