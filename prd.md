@@ -1,7 +1,7 @@
 # PRD: Radar de Expansão
 
 > Status: escopo redefinido em 13/12/2026. O Radar deixa de atender uma única vertical e passa a atender as seis sugeridas no desafio, com a vertical escolhida na tela.
-> Os sete critérios e os pesos por vertical foram validados em 13/12/2026. Os portes mínimos e a regra de momento ainda são **propostas a validar** e estão marcados com `[PROPOSTA]`.
+> Os critérios, os pesos, os portes mínimos e a regra de momento foram validados em 13/12/2026 por quem conduz o projeto.
 > Este documento diz **o que** o cliente precisa. O **como** fica no [spec.md](spec.md). Os números que sustentam as escolhas estão em [docs/exploracao-apis.md](docs/exploracao-apis.md).
 
 ## 1. Contexto
@@ -101,7 +101,7 @@ Por que a estabilidade econômica: a mediana da oscilação nas cidades com mais
 
 Em porcentagem. Cada linha soma 100. Validados em 13/12/2026.
 
-| Vertical | População | Renda | Cresc. estrutural | Cresc. recente | Estabilidade | Concorrência | Ritmo de abertura | Porte mínimo `[PROPOSTA]` |
+| Vertical | População | Renda | Cresc. estrutural | Cresc. recente | Estabilidade | Concorrência | Ritmo de abertura | Porte mínimo |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Farmácias | 30 | 5 | 15 | 15 | 10 | 20 | 5 | 50 mil hab. |
 | Academias | 15 | 25 | 10 | 15 | 10 | 20 | 5 | 100 mil hab. |
@@ -119,7 +119,7 @@ Justificativas:
 - **Idiomas:** a renda é o critério central. O dado de concorrência é exato e separa bem as cidades (em MG, só 242 de 853 municípios têm escola).
 - **Clínicas odontológicas e pet shops:** a concorrência pesa menos porque o dado é aproximado. Dar peso alto a uma medida imprecisa enfraqueceria a recomendação.
 
-### 5.4 Regras `[PROPOSTA]`
+### 5.4 Regras
 
 - **Elegibilidade:** só entram cidades com população igual ou acima do porte mínimo da vertical. Abaixo disso o mercado local dificilmente sustenta a unidade.
 - **Nota de cada critério:** posição percentual da cidade entre as elegíveis da vertical, de 0 a 100.
@@ -129,7 +129,7 @@ Justificativas:
 - **Dado ausente:** a cidade sem valor em um critério fica fora do ranking daquela vertical e aparece listada como "sem dado suficiente". Nenhum valor é inventado.
 - **Recorte por região ou estado:** as notas são calculadas uma vez, sobre o Brasil. O recorte só filtra a lista, então a nota de uma cidade é a mesma em qualquer recorte.
 
-### 5.5 Momento econômico `[PROPOSTA]`
+### 5.5 Momento econômico
 
 O contexto macro não entra na nota das cidades. Ele aparece como um sinal separado, que responde à pergunta 10. O podcast chama isso de "fator quando": a melhor cidade não compensa um momento ruim.
 

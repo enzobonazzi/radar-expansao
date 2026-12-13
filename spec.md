@@ -1,6 +1,6 @@
 # Spec: Radar de Expansão
 
-> Status: atualizado em 13/12/2026 para o escopo de seis verticais do [prd.md](prd.md). Os itens `[PROPOSTA]` seguem as propostas do PRD e mudam junto com elas.
+> Status: atualizado em 13/12/2026 para o escopo de seis verticais do [prd.md](prd.md).
 > O modelo descrito aqui está escrito em `sql/` e aplicado no Supabase desde 13/12/2026.
 > Qualquer mudança no modelo de dados ou nas regras deste documento deve ser feita aqui antes do código.
 > O progresso geral está em [PROGRESSO.md](PROGRESSO.md).
@@ -233,7 +233,7 @@ Duas funções de apoio ficam no mesmo arquivo da silver: `silver.para_numero(te
    - Evolução da renda, só como referência para a tela (não entra na nota): `renda_anterior` é o valor do Censo anterior, `renda_variacao_nominal_pct` compara os dois, `inflacao_entre_censos_pct` é o IPCA acumulado de agosto do ano anterior a julho do ano mais recente (julho é o mês de referência da renda nos dois Censos, e deu 106,1% entre 2010 e 2022) e `renda_variacao_real_pct` é `(1 + nominal) / (1 + inflação) - 1`. Sem todos os meses de IPCA no intervalo, a inflação e a variação real ficam nulas.
 5. Oscilação do PIB (`oscilacao_pib`): variação percentual do PIB nominal de cada ano sobre o anterior, e depois o desvio padrão amostral das 10 últimas variações (2014 a 2023). Município sem as 10 variações fica nulo.
 6. Contexto macro: último valor do mês para a Selic, média mensal para o câmbio, IPCA já mensal e acumulado de 12 meses. Variações de 12 meses comparam o mês com o mesmo mês do ano anterior.
-7. Sinal de momento `[PROPOSTA]`: conta quantas condições valem no mês: `selic_var_12m > 0`, `ipca_12m > 4,5` e `cambio_var_12m_pct > 10`. Zero: `favoravel`. Uma: `atencao`. Duas ou três: `cautela`.
+7. Sinal de momento: conta quantas condições valem no mês: `selic_var_12m > 0`, `ipca_12m > 4,5` e `cambio_var_12m_pct > 10`. Zero: `favoravel`. Uma: `atencao`. Duas ou três: `cautela`.
 8. Ranking por vertical, calculado sobre o Brasil inteiro:
    1. Elegíveis: municípios com `populacao >= populacao_minima` da vertical e com valor em todos os critérios.
    2. Concorrência: `unidades * 100000 / populacao`, com as unidades do ano mais recente do CEMPRE e a classe da vertical.
@@ -269,7 +269,7 @@ Workflows no n8n (VPS própria, fuso America/Sao_Paulo):
 | --- | --- | --- |
 | radar-expansao-ping-registrado | Diário, 06:05 | Publicado. Consulta o banco para evitar a pausa e grava `sucesso` ou `erro` em `ops.log_execucoes` |
 | radar-expansao-ping-diario | Diário, 06:00 | Publicado, mas redundante: é a versão anterior, sem registro. Deve ser desativado |
-| radar-expansao-atualizacao-semanal | Semanal, segunda-feira às 06:30 `[PROPOSTA]` | Publicado em 13/12/2026, depois de uma execução manual com sucesso. Exportado em [n8n/radar-expansao-atualizacao-semanal.json](n8n/radar-expansao-atualizacao-semanal.json) |
+| radar-expansao-atualizacao-semanal | Semanal, segunda-feira às 06:30 | Publicado em 13/12/2026, depois de uma execução manual com sucesso. Exportado em [n8n/radar-expansao-atualizacao-semanal.json](n8n/radar-expansao-atualizacao-semanal.json) |
 
 Passos da atualização semanal:
 

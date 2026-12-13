@@ -8,21 +8,21 @@ Mapa para retomar o trabalho. Atualize este arquivo ao fim de cada sessão.
 
 O escopo mudou em 13/12/2026. O projeto passou a ser individual, e o Radar deixou de atender uma vertical só: ele atende as seis do desafio, a pessoa escolhe a vertical na tela e recebe 5 cidades com a justificativa de cada uma. A base parte das perguntas guia do desafio.
 
-A fundação continua valendo: exploração das APIs, banco no Supabase com as camadas criadas, teste de capacidade e ping diário. O planejamento (prd.md, spec.md, agents.md) foi reescrito para o novo escopo. As três camadas estão carregadas no Supabase: a bronze com todo o histórico das duas APIs, a silver e a gold pelas funções SQL de transformação, e o ranking das seis verticais calculado. O ranking foi refeito em 13/12/2026 com sete critérios e os pesos validados (ver "O ranking com sete critérios"). Falta validar as propostas restantes do PRD e construir o workflow semanal do n8n e o dashboard.
+A fundação continua valendo: exploração das APIs, banco no Supabase com as camadas criadas, teste de capacidade e ping diário. O planejamento (prd.md, spec.md, agents.md) foi reescrito para o novo escopo. As três camadas estão carregadas no Supabase: a bronze com todo o histórico das duas APIs, a silver e a gold pelas funções SQL de transformação, e o ranking das seis verticais calculado. O ranking foi refeito em 13/12/2026 com sete critérios e os pesos validados (ver "O ranking com sete critérios"). O workflow semanal do n8n está publicado e o dashboard está no Streamlit Cloud. Falta fechar a entrega (ver "O que falta para a entrega").
 
 ## Por etapa do desafio
 
 | Etapa | Estado | Observação |
 | --- | --- | --- |
-| 1. Planejamento com IA | Parcial | prd.md, spec.md e agents.md atualizados para seis verticais. Critérios e pesos validados em 13/12/2026. Falta validar os portes mínimos e o sinal de momento |
+| 1. Planejamento com IA | Concluída | prd.md, spec.md e agents.md atualizados para seis verticais. Critérios, pesos, portes mínimos e sinal de momento validados em 13/12/2026. Falta revisar os registros de `prompts/` |
 | 2. Exploração das APIs | Concluída | [docs/exploracao-apis.md](docs/exploracao-apis.md), com as seis verticais testadas no CEMPRE (seção 9.3) |
-| 3. Bronze | Concluída | Carga inicial em `src/ingestao/`, rodada no Supabase em 13/12/2026: 226 lotes, sem falhas pendentes |
+| 3. Bronze | Concluída | Carga inicial em `src/ingestao/`, rodada no Supabase em 13/12/2026, sem falhas pendentes. A bronze tem 228 lotes, contando os 2 da primeira atualização pelo n8n |
 | 4. Silver | Concluída | `silver.atualizar()` em `sql/06`, rodada em 13/12/2026. Nenhum fato sem `bronze_id` válido |
 | 5. Gold | Concluída | `gold.atualizar()` em `sql/07`, rodada em 13/12/2026, com o ranking das seis verticais em sete critérios |
 | 6. n8n | Parcial | Ping registrado e atualização semanal publicados. A semanal rodou uma vez, manual, com sucesso (execução 95657). Falta o print de uma execução |
-| 7. Streamlit | Parcial | App em `src/app/main.py`, rodando local: ramo e recorte, 5 cidades com motivos, cálculo da nota, consulta por cidade e cenário econômico. Falta publicar no Streamlit Cloud |
-| 8. GitHub e README | Em andamento | README atualizado para o novo escopo. Faltam prints e o link do app |
-| Apresentação (6 slides) | Não iniciada | |
+| 7. Streamlit | Parcial | App em `src/app/main.py`, publicado no Streamlit Cloud: ramo e recorte, 5 cidades com motivos e observações, cálculo da nota, consulta por cidade e cenário econômico. Layout responsivo. Falta o link no README |
+| 8. GitHub e README | Parcial | README revisado, com prints do app. Faltam o link do app e o print do n8n |
+| Apresentação (6 slides) | Rascunho | Seis slides rascunhados pela IA, no formato pedido. Falta a revisão de quem conduz o projeto |
 
 ## O que já foi feito
 
@@ -101,28 +101,23 @@ O ranking roda e os números batem com a exploração de novembro (mediana do PI
 - 13/12/2026: o ritmo de abertura entra na nota como "menos é melhor", com peso 5.
 - 13/12/2026: a evolução da renda (2010 a 2022) e a inflação do período aparecem só como referência na tela. Não são critério da nota.
 - 13/12/2026: cidades que fogem do padrão (como Boa Vista e Manaus em academias, com renda baixa) continuam na lista e ganham observações no cartão, em qualquer ramo. Não há renda mínima.
+- 13/12/2026: portes mínimos (50 mil e 100 mil habitantes), concorrência aproximada em clínicas odontológicas e pet shops, regra do sinal de momento e horário da atualização semanal (segunda-feira às 06:30) confirmados. As marcas de proposta saíram do PRD e do spec.
+- 13/12/2026: o IPCA usa a tabela 1737 do IBGE. O lote da tabela 7060, citada no desafio, continua na bronze, e os valores das duas coincidem.
 
 ## Decisões pendentes
-
-Propostas da IA no PRD, a validar:
-
-- [ ] Porte mínimo de cidade por vertical (50 mil ou 100 mil habitantes).
-- [ ] Concorrência aproximada: clínicas odontológicas pela classe de médicos e odontólogos, e pet shops pela classe de veterinárias. A alternativa é deixar essas duas verticais sem o critério de concorrência.
-- [ ] Regra do sinal de momento (Selic subindo, IPCA de 12 meses acima de 4,5%, dólar subindo mais de 10%).
-- [ ] Dia e horário da atualização semanal (proposta: segunda-feira às 06:30).
-
-Outras:
 
 - [ ] Versionar ou ignorar o `.mcp.json` (configuração do servidor MCP do Supabase, sem senha).
 - [ ] Ativar RLS nas tabelas das camadas (defesa extra, hoje a chave pública não tem acesso aos schemas).
 - [ ] Desativar o workflow `radar-expansao-ping-diario`, já coberto pelo registrado.
 - [ ] Limpar as 4 linhas de teste de `ops.log_execucoes` (ids 1 a 4).
 
-## Próximos passos, em ordem
+## O que falta para a entrega
 
-2. Tirar o print de uma execução do workflow semanal no n8n e conferir a primeira execução agendada (segunda-feira, 14/12/2026, às 06:30) em `ops.log_execucoes`.
-3. Publicar o dashboard no Streamlit Cloud (app em `src/app/main.py`, `DATABASE_URL` nos Secrets) e revisar os textos da tela.
-4. Completar o README (prints, link, seção de IA), revisar os registros de `prompts/` e montar os 6 slides.
+1. Colocar o link público do app no README (o app está publicado no Streamlit Cloud).
+2. Tirar o print de uma execução bem-sucedida do workflow semanal no n8n e incluir no README. A primeira execução agendada é em 14/12/2026, às 06:30.
+3. Revisar os registros de `prompts/`, que foram rascunhados pela IA.
+4. Revisar os 6 slides da apresentação.
+5. Trocar a senha do banco e atualizá-la no `.env`, na credencial do n8n e no Secret do Streamlit.
 
 ## Pontos de atenção para a transformação
 

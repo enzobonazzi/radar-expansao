@@ -2,7 +2,7 @@
 
 Pipeline de dados (bronze, silver, gold) que cruza IBGE e Banco Central para indicar em quais municípios uma rede deve abrir as próximas unidades. A pessoa escolhe o tipo de negócio e recebe 5 cidades recomendadas, com a justificativa de cada uma. Projeto Integrador 2 da Xperiun.
 
-Status: em construção. O estado atual e os próximos passos estão em [PROGRESSO.md](PROGRESSO.md).
+Status: as três camadas estão carregadas, a atualização semanal roda sozinha pelo n8n e o dashboard está pronto. O que falta para a entrega está em [PROGRESSO.md](PROGRESSO.md).
 
 ## O problema
 
@@ -37,9 +37,10 @@ IBGE + BCB (APIs)
 bronze  JSON bruto (jsonb) + fonte, endpoint, parâmetros e data
       ▼  transformação em SQL, dentro do banco
 silver  modelo estrela: dim_regiao, dim_estado, dim_municipio, dim_calendario, dim_vertical,
-        fato_populacao, fato_pib, fato_crescimento_censo, fato_macro, fato_unidades_locais
+        fato_populacao, fato_pib, fato_crescimento_censo, fato_renda_censo, fato_macro,
+        fato_unidades_locais
       ▼
-gold    indicadores_municipio, contexto_macro, criterios_vertical e ranking_expansao
+gold    indicadores_municipio, contexto_macro, criterios_vertical, ranking_expansao e verticais
       ▼
 Streamlit (Streamlit Cloud): vertical + recorte → 5 cidades com justificativa
 
@@ -59,18 +60,19 @@ O relatório completo está em [docs/exploracao-apis.md](docs/exploracao-apis.md
 - A renda por município só existe nos Censos de 2010 e 2022. A evolução entre os dois é mostrada ao lado da inflação do período, como referência.
 - O PIB per capita é distorcido por cidades industriais e de royalties. Por isso a renda do ranking vem do rendimento domiciliar do Censo 2022, e o PIB per capita fica só na base de consulta.
 - A concorrência pode ser medida pelo CEMPRE (IBGE), com unidades locais por município e por CNAE. Ele só chega à classe do CNAE: quatro verticais têm classe própria, e clínicas odontológicas e pet shops usam a classe mais próxima.
-- Uma carga completa de teste ocupou 78 MB, contra 500 MB do plano gratuito, e levou cerca de 5 minutos. Com as seis verticais e a concorrência só de 2022 a 2024, a estimativa é de cerca de 57 MB.
+- O IPCA vem da série histórica do IBGE (tabela 1737), que traz os mesmos valores da tabela 7060 e começa antes. Com ela, juros, câmbio e inflação cobrem o mesmo período, de 2000 em diante.
+- O banco completo ocupa 95 MB, de 500 MB do plano gratuito. A carga inicial leva cerca de 10 minutos, e a transformação das três camadas leva cerca de 12 segundos.
 
 ## Dashboard
 
 - Link público: a publicar no Streamlit Cloud.
 - Código em [src/app/main.py](src/app/main.py). A tela só lê a gold.
 
-A pessoa escolhe o ramo e o recorte (Brasil, região ou estado) e recebe cinco cidades, cada uma com a nota, os três motivos mais fortes e um ponto de atenção. O sinal de momento econômico fica no topo.
+A pessoa escolhe o ramo e o recorte (Brasil, região ou estado) e recebe cinco cidades, cada uma com a nota, os três motivos mais fortes e a nota em cada um dos sete critérios. Quando a cidade foge do padrão em algum ponto (renda baixa num ramo que depende de renda, economia instável, concorrentes abrindo rápido), o cartão traz uma observação. O sinal de momento econômico fica no topo. A tela se ajusta a celular e a monitores grandes.
 
 ![Recomendação](docs/img/app-recomendacao.png)
 
-A aba de cenário mostra a Selic, a inflação e o dólar desde 2000.
+As outras abas mostram como a nota é calculada, com os pesos e a justificativa de cada um, os indicadores de cada município e a evolução da Selic, da inflação e do dólar desde 2000.
 
 ![Cenário econômico](docs/img/app-cenario.png)
 
@@ -138,15 +140,17 @@ O n8n roda numa VPS própria. Há três workflows publicados, exportados em [n8n
 
 - `radar-expansao-atualizacao-semanal`: toda segunda-feira às 06:30 compara os lotes da bronze com os períodos disponíveis no IBGE e as datas do Banco Central, busca só o que falta, grava o JSON bruto, chama `silver.atualizar()` e `gold.atualizar()` e registra o resultado em `ops.log_execucoes`. É feita só pelo n8n, sem Python.
 - `radar-expansao-ping-registrado`: todo dia às 06:05 consulta o Supabase, para evitar a pausa do plano gratuito por inatividade, e grava `sucesso` ou `erro` em `ops.log_execucoes`.
-- `radar-expansao-ping-diario`: versão anterior, sem registro, às 06:00. Redundante, deve ser desativada.
+- `radar-expansao-ping-diario`: versão anterior do ping, sem registro, às 06:00.
 
 Buscar só o que é novo evita esgotar o limite de armazenamento. A atualização semanal rodou com sucesso em 13/12/2026, em modo manual. Falta o print de uma execução.
 
 ## Como eu usei IA neste projeto
 
-O projeto foi construído com o Claude Code como parceiro de desenvolvimento. O [agents.md](agents.md) define as regras da casa, e o [prd.md](prd.md) e o [spec.md](spec.md) são lidos antes de cada tarefa. A IA explorou as APIs, escreveu os scripts de análise e de teste de carga, criou o banco e os workflows e mediu a capacidade em um Postgres local antes de usar o Supabase.
+O projeto foi construído com o Claude Code como parceiro de desenvolvimento. O [agents.md](agents.md) define as regras da casa, e o [prd.md](prd.md) e o [spec.md](spec.md) são lidos antes de cada tarefa. A IA explorou as APIs, escreveu a ingestão, as funções SQL de transformação, o workflow do n8n e o dashboard, e conferiu cada etapa contra os dados antes de seguir.
 
-As decisões de rumo foram da pessoa que conduz o projeto, e várias mudaram o que a IA tinha proposto: a ingestão por UF no lugar de por estado e ano, a janela de crescimento mais longa, a fonte de concorrência, o desenho do registro de execuções e a troca de uma vertical única por seis, com a escolha feita na tela. Os prompts e o que precisou ser corrigido estão em [prompts/](prompts/).
+As decisões de rumo foram da pessoa que conduz o projeto, e várias mudaram o que a IA tinha proposto: a ingestão por UF no lugar de por estado e ano, a janela de crescimento mais longa, a fonte de concorrência, o desenho do registro de execuções, a troca de uma vertical única por seis, a atualização semanal feita só pelo n8n, a inclusão de saturação do mercado e histórico da cidade no ranking, e a decisão de avisar sobre cidades fora do padrão em vez de excluí-las.
+
+A IA também errou e corrigiu no caminho. O primeiro ranking usava o PIB per capita como renda e colocou cidades de mineração e royalties no topo de todos os ramos. A própria IA apontou o problema, e a renda passou a vir do Censo. Os prompts e o que precisou ser corrigido estão em [prompts/](prompts/).
 
 ## Fontes de dados
 
