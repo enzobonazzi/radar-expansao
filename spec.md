@@ -135,6 +135,8 @@ Conjuntos e formato da chave:
 
 Exemplo: `pib|N6[N3[31]]|2002|2003|...|2023` na carga inicial e `pib|N6[N3[31]]|2024` quando o n8n buscar só o ano novo.
 
+Antes de gravar, quem grava chama `bronze.resposta_valida(conjunto, resposta)`, definida em `sql/01_schemas_bronze.sql`. Ela recusa resposta que não seja uma lista, lista vazia, série do BCB sem `data` e `valor` e agregado do IBGE sem nenhuma série. Sem isso, um HTTP 200 com lista vazia ocuparia a chave do lote e o período nunca mais seria buscado. A função não olha os valores, e o que é aceito é gravado sem mudança. O lote recusado conta como falha e é buscado de novo na execução seguinte.
+
 Quem grava usa `insert ... on conflict (chave_lote) do nothing`. Um período pode aparecer em mais de um lote (por exemplo, numa nova carga completa): a silver fica com o valor do lote ingerido por último.
 
 ### 4.2 Silver (modelo estrela)
@@ -222,6 +224,7 @@ Duas funções de apoio ficam no mesmo arquivo da silver: `silver.para_numero(te
 
 ### 5.2 Silver para gold
 
+0. Ano de referência: população estimada, PIB, renda do Censo e unidades locais usam o ano mais recente em que **todas as UFs** têm dado. Se a atualização trouxer um ano novo para parte das UFs (uma falhou, ou o IBGE publicou aos poucos), a gold continua no ano anterior, que está completo. Sem isso, o ano máximo global tiraria do ranking as UFs atrasadas e mudaria a nota de todas as outras. Município sem dado no ano de referência fica sem o indicador, e não recebe o de um ano anterior (a renda de 2022 não é trocada pela de 2010). `gold.atualizar()` devolve os anos usados em `anos_referencia`.
 1. PIB per capita = `pib_mil_reais * 1000 / populacao`, no ano de PIB mais recente (2023). Como não existe estimativa de população para 2023, a população desse ano é a média geométrica entre o Censo 2022 e a estimativa de 2024. A coluna `populacao_pib_interpolada` marca o caso, para o valor não ser confundido com estimativa oficial do IBGE.
 2. `pib_per_capita_media_uf`: PIB somado da UF dividido pela população somada da UF, no mesmo ano. Serve à pergunta 4 do PRD.
 3. Crescimento em duas janelas, guardadas em colunas separadas:
@@ -237,7 +240,7 @@ Duas funções de apoio ficam no mesmo arquivo da silver: `silver.para_numero(te
 8. Ranking por vertical, calculado sobre o Brasil inteiro:
    1. Elegíveis: municípios com `populacao >= populacao_minima` da vertical e com valor em todos os critérios.
    2. Concorrência: `unidades * 100000 / populacao`, com as unidades do ano mais recente do CEMPRE e a classe da vertical.
-   3. Ritmo de abertura: `(unidades do último ano - unidades do primeiro ano) * 100000 / populacao`, com os anos extremos do CEMPRE carregado (hoje 2022 e 2024). É medido pela população, e não em porcentagem, porque muitas cidades não tinham unidade no primeiro ano.
+   3. Ritmo de abertura: `(unidades do último ano - unidades do primeiro ano) * 100000 / populacao`, com os anos extremos do CEMPRE que cobrem todas as UFs (hoje 2022 e 2024). É a variação líquida entre dois estoques: não separa aberturas de fechamentos. É medido pela população, e não em porcentagem, porque muitas cidades não tinham unidade no primeiro ano.
    4. Renda: `renda_domiciliar_per_capita`, sem teto. O teto no percentil 95 existia para conter o PIB per capita e deixou de ser necessário.
    5. Estabilidade econômica: `oscilacao_pib`.
    6. Nota de cada critério: posição percentual entre os elegíveis, de 0 a 100 (`percent_rank`). Na estabilidade, na concorrência e no ritmo de abertura a escala é invertida: o valor menor recebe a nota maior.
@@ -302,6 +305,7 @@ Cuidados:
 | Transformação | SQL, em funções no Postgres |
 | pandas | Só na exploração e, se preciso, no Streamlit |
 | Cliente Postgres | psycopg 3 |
+| Versões testadas | Python 3.15 local e 3.12 no Streamlit Cloud, Streamlit 1.68, PostgreSQL 17 |
 | Banco | PostgreSQL 17 no Supabase, plano gratuito (schemas bronze, silver, gold e ops). Conexão pelo session pooler, com SSL e o certificado do Supabase |
 | Automação | n8n em VPS própria, com o nó Postgres (o nó Supabase não acessa schemas fora da API pública) |
 | Dashboard | Streamlit (Streamlit Cloud), exigência do desafio |
@@ -338,7 +342,7 @@ Situação do Supabase em 13/12/2026, com as três camadas carregadas: 95 MB usa
 
 | Tabela | Linhas | Tamanho |
 | --- | --- | --- |
-| bronze (as duas tabelas) | 226 lotes | cerca de 4 MB |
+| bronze (as duas tabelas) | 228 lotes | cerca de 4 MB |
 | silver.fato_populacao | 128.132 | 28 MB |
 | silver.fato_pib | 122.540 | 20 MB |
 | silver.fato_unidades_locais | 100.260 | 19 MB |
@@ -350,7 +354,26 @@ Situação do Supabase em 13/12/2026, com as três camadas carregadas: 95 MB usa
 
 Parte do tamanho de `fato_populacao` e `fato_pib` é espaço deixado por uma primeira tentativa de transformação que falhou e foi desfeita. O Postgres reaproveita esse espaço nas próximas gravações.
 
-Rastreabilidade conferida: nenhum fato da silver aponta para um `bronze_id` que não exista.
+Rastreabilidade conferida: nenhum fato da silver aponta para um `bronze_id` que não exista. A linhagem por `bronze_id` vale para os fatos. As dimensões (região, estado, município) vêm do lote de localidades mais recente e não guardam `bronze_id`.
+
+Exemplo de rastreio, da nota até a resposta da API. A nota de renda de São José (SC), líder em farmácias:
+
+```sql
+select i.municipio, r.valor_renda, r.nota_renda, f.bronze_id, b.chave_lote, b.endpoint, b.ingerido_em
+  from gold.ranking_expansao r
+  join gold.indicadores_municipio i using (municipio_id)
+  join silver.fato_renda_censo f on f.municipio_id = r.municipio_id and f.ano = i.ano_renda
+  join bronze.ibge_raw b on b.id = f.bronze_id
+ where r.vertical_id = 'farmacia' and r.posicao_brasil = 1;
+```
+
+Em 13/12/2026 devolveu renda de R$ 2.396,69, nota 95,2, `bronze_id` 187 e o lote `renda_censo|N6[N3[42]]|2022|...`, do agregado 10295, ingerido em 13/12/2026 às 16:30.
+
+Testes de aceite de 13/12/2026, depois da revisão em [docs/avaliacao.md](docs/avaliacao.md):
+
+- **Atualização parcial:** numa transação desfeita no fim, foram inseridos PIB de 2024 e unidades de 2025 para 26 UFs. Os anos de referência ficaram em 2023 e 2024 e o ranking saiu idêntico ao anterior, linha por linha. Com a 27ª UF no PIB, o ano de referência passou para 2024.
+- **Resposta inválida:** `bronze.resposta_valida` recusou lista vazia, objeto de erro, agregado sem séries e resposta de erro do BCB, e aceitou os dois formatos corretos. Os 228 lotes que já estavam na bronze são válidos.
+- **IPCA:** `uv run python -m exploracao.comparar_ipca` compara os lotes das tabelas 7060 e 1737 na bronze. Nos 83 meses em comum (jan/2020 a nov/2026), nenhum valor difere.
 
 A carga inicial levou cerca de 11 minutos, 8 deles no IBGE. O restante foi espera por uma instabilidade da API do BCB, que exigiu rodar a carga três vezes. Sem a instabilidade, o BCB leva segundos.
 

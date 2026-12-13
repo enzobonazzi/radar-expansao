@@ -43,3 +43,23 @@ create unique index if not exists ux_ibge_raw_chave_lote on bronze.ibge_raw (cha
 create unique index if not exists ux_bcb_raw_chave_lote  on bronze.bcb_raw  (chave_lote);
 create index if not exists ix_ibge_raw_conjunto on bronze.ibge_raw (conjunto, ingerido_em desc);
 create index if not exists ix_bcb_raw_conjunto  on bronze.bcb_raw  (conjunto, ingerido_em desc);
+
+-- Diz se uma resposta pode ser gravada como lote. Uma resposta vazia ou fora do formato
+-- (um HTTP 200 com lista vazia ou com um objeto de erro) não pode ocupar a chave do lote:
+-- se ocupasse, o lote seria dado como coberto e nunca mais seria buscado.
+-- Quem grava (o Python e o n8n) chama esta função antes. Ela não olha os valores.
+create or replace function bronze.resposta_valida(p_conjunto text, p_resposta jsonb)
+returns boolean
+language sql
+immutable
+as $$
+    select case
+        when p_resposta is null or jsonb_typeof(p_resposta) <> 'array' then false
+        when jsonb_array_length(p_resposta) = 0 then false
+        when p_conjunto in ('selic', 'cambio') then (p_resposta -> 0) ? 'data' and (p_resposta -> 0) ? 'valor'
+        when p_conjunto like 'localidades\_%' then (p_resposta -> 0) ? 'id'
+        when jsonb_typeof(p_resposta #> '{0,resultados,0,series}') <> 'array' then false
+        else jsonb_array_length(p_resposta #> '{0,resultados,0,series}') > 0
+    end
+$$;
+

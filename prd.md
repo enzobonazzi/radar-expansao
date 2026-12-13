@@ -75,7 +75,7 @@ A pergunta 9 é a principal. As perguntas 1 a 5 são a base de consulta que dá 
 - A vertical (obrigatória).
 - O recorte geográfico: Brasil, uma região ou um estado (opcional).
 
-Com isso o Radar devolve **5 cidades**, cada uma com a nota final, a nota de cada critério e uma justificativa em linguagem simples (por exemplo: "população maior que a de 82% das cidades avaliadas" ou "9 academias por 100 mil habitantes, contra 33 na mediana").
+Com isso o Radar devolve **até 5 cidades** (num recorte pequeno pode haver menos de cinco com o porte mínimo: academias no Acre têm uma só), cada uma com a nota final, a nota de cada critério e uma justificativa em linguagem simples (por exemplo: "população maior que a de 82% das cidades avaliadas" ou "9 academias por 100 mil habitantes, contra 33 na mediana").
 
 ### 5.2 Critérios
 
@@ -89,7 +89,7 @@ São sete critérios, em três grupos: o tamanho do mercado, o histórico da cid
 | Histórico | Crescimento recente | IBGE 4714 e 6579 | Taxa anual da população, Censo 2022 à estimativa mais recente | Maior é melhor |
 | Histórico | Estabilidade econômica | IBGE 5938 / 37 | Oscilação do PIB: desvio padrão das 10 últimas variações anuais | Menor é melhor |
 | Saturação | Concorrência | IBGE CEMPRE 9528 / 706 | Unidades locais da atividade da vertical por 100 mil habitantes | Menor é melhor |
-| Saturação | Ritmo de abertura | IBGE CEMPRE 9528 / 706 | Unidades abertas entre o primeiro e o último ano do CEMPRE (2022 a 2024), por 100 mil habitantes | Menor é melhor |
+| Saturação | Ritmo de abertura | IBGE CEMPRE 9528 / 706 | Variação líquida das unidades entre o primeiro e o último ano do CEMPRE (2022 a 2024), por 100 mil habitantes | Menor é melhor |
 
 Por que a renda vem do Censo, e não do PIB per capita: o PIB mede o que a cidade produz, e não o que o morador ganha. Parauapebas (PA) tem PIB per capita de R$ 93 mil, maior que o de Florianópolis (R$ 56 mil), mas a renda mensal por pessoa é de R$ 1.322 contra R$ 3.636. O PIB per capita continua na base de consulta (perguntas 3 a 5), fora da nota.
 
@@ -126,6 +126,8 @@ Justificativas:
 - **Nota final:** soma das notas dos critérios multiplicadas pelos pesos, de 0 a 100.
 - **Escalas invertidas:** na estabilidade econômica, na concorrência e no ritmo de abertura, o valor menor recebe a nota maior.
 - **Ritmo de abertura pela população:** a variação é medida em unidades por 100 mil habitantes, e não em porcentagem, porque muitas cidades não tinham nenhuma unidade no primeiro ano.
+- **Ritmo de abertura é um saldo:** o IBGE publica o número de unidades em cada ano, e não as aberturas e os fechamentos. Dez aberturas e oito fechamentos aparecem como duas unidades a mais.
+- **Ano de referência:** cada indicador usa o ano mais recente em que todas as UFs têm dado. Se o IBGE publicar um ano novo aos poucos, o ranking continua no ano anterior até o novo ficar completo.
 - **Dado ausente:** a cidade sem valor em um critério fica fora do ranking daquela vertical e aparece listada como "sem dado suficiente". Nenhum valor é inventado.
 - **Recorte por região ou estado:** as notas são calculadas uma vez, sobre o Brasil. O recorte só filtra a lista, então a nota de uma cidade é a mesma em qualquer recorte.
 
@@ -140,7 +142,7 @@ O sinal olha três coisas nos últimos 12 meses: se a Selic subiu, se o IPCA acu
 O Radar é um aplicativo de negócios, e não um painel técnico. Quem abre é uma pessoa de expansão, que não precisa conhecer as tabelas nem os termos de dados.
 
 - **Entrada:** a pessoa escolhe o ramo de negócio e, se quiser, a região ou o estado.
-- **Resposta principal:** as 5 cidades recomendadas, cada uma com a nota e os motivos em frases curtas.
+- **Resposta principal:** até 5 cidades recomendadas, cada uma com a nota e os motivos em frases curtas.
 - **Observações:** quando uma cidade recomendada foge do padrão em algum ponto (renda baixa num ramo que depende de renda, economia instável, concorrentes abrindo rápido, renda que perdeu poder de compra), a tela avisa no cartão da cidade. A cidade continua na lista: quem decide é a pessoa.
 - **Leituras prontas:** além dos números, a tela diz o que eles significam para aquele ramo. Por exemplo: "poucas academias para o tamanho da cidade" ou "o dólar subiu 12% em 12 meses, o que encarece equipamento importado".
 - **Momento:** o sinal de favorável, atenção ou cautela aparece junto da recomendação.
@@ -153,7 +155,7 @@ O Radar é um aplicativo de negócios, e não um painel técnico. Quem abre é u
 
 - Ingestão das APIs do IBGE e do Banco Central em camadas bronze, silver e gold.
 - Base de consulta que responde às perguntas 1 a 8.
-- Recomendação de 5 cidades para qualquer uma das seis verticais, com justificativa por critério.
+- Recomendação de até 5 cidades para qualquer uma das seis verticais, com justificativa por critério.
 - Sinal de momento econômico.
 - Atualização automática pelo n8n.
 - Dashboard público no Streamlit Cloud.
@@ -171,7 +173,7 @@ O Radar é um aplicativo de negócios, e não um painel técnico. Quem abre é u
 
 - [ ] O pipeline roda do início ao fim, com as duas APIs, sem intervenção manual.
 - [ ] Todo número da gold pode ser rastreado até a resposta original na bronze.
-- [ ] Para cada uma das seis verticais, a tela devolve 5 cidades com nota e justificativa por critério.
+- [ ] Para cada uma das seis verticais, a tela devolve até 5 cidades com nota e justificativa por critério.
 - [ ] Os critérios, os pesos e os limites de cada dado estão explicados na tela.
 - [ ] As perguntas 1 a 8 podem ser respondidas na tela, com filtro por estado e região.
 - [ ] O n8n atualiza os dados sozinho, com ao menos uma execução bem-sucedida registrada.
@@ -190,7 +192,8 @@ O Radar é um aplicativo de negócios, e não um painel técnico. Quem abre é u
 | PIB per capita não é renda | Cidades industriais e de royalties têm PIB per capita muito acima da renda do morador | A nota usa o rendimento domiciliar do Censo. O PIB per capita fica só na base de consulta |
 | Renda é de 2022 | O rendimento por município só sai no Censo, a cada dez anos. O histórico tem só dois pontos, 2010 e 2022 | Dizer o ano na tela e mostrar a evolução ao lado da inflação do período |
 | Oscilação usa PIB nominal | A variação anual inclui a inflação do ano | A inflação é a mesma para todas as cidades, então a comparação entre elas vale |
-| Ritmo de abertura tem leitura dupla | Muita abertura pode ser corrida de concorrentes ou mercado aquecido | Peso baixo (5) e as duas leituras ditas na tela |
+| Ritmo de abertura tem leitura dupla | Muita abertura pode ser corrida de concorrentes ou mercado aquecido. E o dado é um saldo, que não mostra aberturas e fechamentos | Peso baixo (5) e as duas leituras ditas na tela |
+| Atualização parcial | Um ano novo chega para parte das UFs, ou a API devolve uma resposta vazia | A gold só troca de ano com as 27 UFs completas, e a bronze recusa resposta vazia ou fora do formato |
 | Concorrência aproximada em duas verticais | O CEMPRE só chega à classe do CNAE. Clínica odontológica vem junto com consultório médico, e pet shop não tem classe própria | Usar a classe mais próxima, dar peso menor ao critério e marcar a medida como aproximada na tela |
 | Concorrência não mede porte | A contagem não distingue loja pequena de rede grande | Tratar como indicador de saturação, e não de participação de mercado |
 | Pesos são julgamento | Não há dado de resultado de lojas para calibrar os pesos | Deixar pesos e justificativas visíveis e fáceis de alterar (ficam em tabela, e não no código) |

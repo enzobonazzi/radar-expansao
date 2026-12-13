@@ -192,7 +192,7 @@ def frase(criterio, cidade):
         return "Concorrência", (f"{numero(cidade['unidades_atual'])} estabelecimentos do ramo "
                 f"({numero(valor, 1)} por 100 mil habitantes), menos que {nota}% das cidades avaliadas.")
     return "Ritmo de abertura", (f"Eram {numero(cidade['unidades_inicio'])} estabelecimentos em {int(cidade['ano_unidades_inicio'])} "
-            f"e são {numero(cidade['unidades_atual'])} em {int(cidade['ano_unidades_atual'])}. Abriu menos que {nota}% das cidades avaliadas.")
+            f"e são {numero(cidade['unidades_atual'])} em {int(cidade['ano_unidades_atual'])}. O saldo de unidades cresceu menos que em {nota}% das cidades avaliadas.")
 
 
 def observacoes(cidade, pesos):
@@ -207,9 +207,9 @@ def observacoes(cidade, pesos):
         avisos.append(("Economia instável", f"O PIB oscila {numero(cidade['valor_estabilidade_economica'], 1)} pontos de um ano para o outro, "
                       "entre as 10% que mais oscilam. Costuma indicar dependência de um setor só."))
     if cidade["nota_ritmo_abertura"] < NOTA_EXTREMA:
-        avisos.append(("Concorrentes abrindo rápido", f"Eram {numero(cidade['unidades_inicio'])} estabelecimentos do ramo em "
+        avisos.append(("Concorrência crescendo rápido", f"Eram {numero(cidade['unidades_inicio'])} estabelecimentos do ramo em "
                       f"{int(cidade['ano_unidades_inicio'])} e são {numero(cidade['unidades_atual'])} em {int(cidade['ano_unidades_atual'])}, "
-                      "entre as 10% que mais abriram. Pode ser mercado aquecido ou corrida de concorrentes."))
+                      "entre as 10% com maior saldo. O dado é o saldo entre dois anos, e não mostra quantas abriram e quantas fecharam. Pode ser mercado aquecido ou corrida de concorrentes."))
     if pd.notna(cidade["renda_variacao_real_pct"]) and cidade["renda_variacao_real_pct"] < 0:
         avisos.append(("Renda perdeu poder de compra", f"Entre {int(cidade['ano_renda_anterior'])} e {int(cidade['ano_renda'])} a renda por pessoa "
                       f"variou {com_sinal(cidade['renda_variacao_real_pct'])}% já descontada a inflação."))
@@ -225,7 +225,7 @@ def h(texto):
 def mostrar_topo(atualizado):
     st.markdown(
         '<div class="topo"><div><div class="marca">Bússola Pública</div><h1>Radar de Expansão</h1>'
-        '<p>Escolha o ramo de negócio e veja as cinco cidades mais indicadas para abrir a próxima unidade, com os motivos.</p></div>'
+        '<p>Escolha o ramo de negócio e veja até cinco cidades indicadas para abrir a próxima unidade, com os motivos.</p></div>'
         f'<div class="atualizado">Dados do IBGE e do Banco Central<br>Atualizado em {atualizado.strftime("%d/%m/%Y às %H:%M")}<br>Atualização automática toda segunda-feira</div></div>',
         unsafe_allow_html=True,
     )
@@ -328,6 +328,8 @@ def aba_recomendacao(ranking, verticais, criterios, municipios):
     if do_ramo.empty:
         st.info("Nenhuma cidade desse recorte atinge o porte mínimo do ramo.")
         return vertical, pesos
+    if len(do_ramo) < 5:
+        st.info(f"Só {numero(len(do_ramo))} cidade(s) desse recorte atingem o porte mínimo do ramo.")
     for posicao, (_, cidade) in enumerate(do_ramo.sort_values("posicao_brasil").head(5).iterrows(), start=1):
         mostrar_cidade(posicao, cidade, pesos)
     return vertical, pesos
@@ -337,7 +339,9 @@ def aba_calculo(vertical, criterios):
     st.markdown(f"#### Como a nota de **{vertical['nome']}** é calculada")
     st.markdown(
         "Cada cidade recebe, em cada critério, uma nota de 0 a 100: a porcentagem das cidades avaliadas que ela supera. "
-        "A nota final é a soma das notas multiplicadas pelos pesos. Os pesos mudam de um ramo para outro."
+        "A nota final é a soma das notas multiplicadas pelos pesos. Os pesos mudam de um ramo para outro. "
+        "As notas aparecem arredondadas na tela, mas a nota final é calculada com todas as casas. "
+        "Por isso, quem refizer a conta com os números da tela pode chegar a um décimo de diferença."
     )
     do_ramo = criterios[criterios["vertical_id"] == vertical["vertical_id"]].set_index("criterio").reindex(list(CRITERIOS))
     st.dataframe(pd.DataFrame({
@@ -350,24 +354,33 @@ def aba_calculo(vertical, criterios):
         "- **Fontes:** IBGE (população, Censo, PIB, cadastro de empresas) e Banco Central (Selic e dólar).\n"
         "- **Renda:** rendimento domiciliar por pessoa do Censo 2022. Só existe nos Censos.\n"
         "- **Estabilidade da economia:** quanto o PIB da cidade oscila de um ano para o outro, nos últimos 10 anos.\n"
-        "- **Concorrência e ritmo de abertura:** contagem de estabelecimentos da atividade, de 2022 a 2024. A contagem não distingue loja pequena de rede grande.\n"
+        "- **Concorrência:** estabelecimentos da atividade por 100 mil habitantes, em 2024. A contagem não distingue loja pequena de rede grande.\n"
+        "- **Ritmo de abertura:** variação líquida do número de estabelecimentos entre 2022 e 2024, por 100 mil habitantes. É um saldo: dez aberturas e oito fechamentos aparecem como duas.\n"
         "- **Momento econômico:** não entra na nota. Aparece como um sinal separado, no topo da tela."
     )
 
 
 def aba_cidades(municipios):
     st.markdown("#### Consulta por cidade")
-    filtro_uf, filtro_visao = st.columns([1, 3])
-    uf = filtro_uf.selectbox("Estado", ["Todos"] + sorted(municipios["uf"].unique()), key="uf_consulta")
-    visao = filtro_visao.selectbox("O que você quer ver", [
+    filtro_busca, filtro_regiao, filtro_uf = st.columns([2, 1, 1])
+    busca = filtro_busca.text_input("Buscar cidade pelo nome", placeholder="Ex.: Chapecó")
+    regiao = filtro_regiao.selectbox("Região", ["Todas"] + sorted(municipios["regiao"].unique()), key="regiao_consulta")
+    do_recorte = municipios if regiao == "Todas" else municipios[municipios["regiao"] == regiao]
+    uf = filtro_uf.selectbox("Estado", ["Todos"] + sorted(do_recorte["uf"].unique()), key="uf_consulta")
+    visao = st.selectbox("O que você quer ver", [
+        "Todas as cidades",
         "As 10 cidades mais populosas",
         "As que mais cresceram entre 2010 e 2022",
         "As que mais cresceram desde 2022",
         "As de maior PIB per capita",
         "Cidades médias (100 a 500 mil habitantes) com PIB per capita acima da média do estado",
     ])
-    dados = municipios if uf == "Todos" else municipios[municipios["uf"] == uf]
-    if visao.startswith("As 10"):
+    dados = do_recorte if uf == "Todos" else do_recorte[do_recorte["uf"] == uf]
+    if busca.strip():
+        dados = dados[dados["municipio"].str.contains(busca.strip(), case=False, regex=False)]
+    if visao.startswith("Todas"):
+        dados = dados.sort_values("populacao", ascending=False)
+    elif visao.startswith("As 10"):
         dados = dados.sort_values("populacao", ascending=False).head(10)
     elif "2010" in visao:
         dados = dados.sort_values("crescimento_estrutural_aa", ascending=False).head(20)
@@ -378,20 +391,35 @@ def aba_cidades(municipios):
     else:
         dados = dados[dados["populacao"].between(100000, 500000) & (dados["pib_per_capita"] > dados["pib_per_capita_media_uf"])]
         dados = dados.sort_values("pib_per_capita", ascending=False)
-    st.dataframe(dados[[
-        "municipio", "uf", "regiao", "populacao", "crescimento_estrutural_aa", "crescimento_recente_aa",
-        "pib_per_capita", "pib_per_capita_media_uf", "renda_domiciliar_per_capita", "renda_variacao_real_pct",
-    ]], hide_index=True, width="stretch", column_config={
-        "municipio": "Cidade", "uf": "UF", "regiao": "Região",
-        "populacao": st.column_config.NumberColumn("População", format="localized"),
-        "crescimento_estrutural_aa": st.column_config.NumberColumn("Cresc. 2010-2022 (% a.a.)", format="%.2f"),
-        "crescimento_recente_aa": st.column_config.NumberColumn("Cresc. desde 2022 (% a.a.)", format="%.2f"),
-        "pib_per_capita": st.column_config.NumberColumn("PIB per capita (R$)", format="localized"),
-        "pib_per_capita_media_uf": st.column_config.NumberColumn("Média do estado (R$)", format="localized"),
-        "renda_domiciliar_per_capita": st.column_config.NumberColumn("Renda por pessoa (R$/mês)", format="localized"),
-        "renda_variacao_real_pct": st.column_config.NumberColumn("Renda real 2010-2022 (%)", format="%.1f"),
-    })
-    st.caption("PIB per capita de 2023, renda do Censo 2022 e população estimada pelo IBGE para o ano mais recente.")
+
+    if dados.empty:
+        st.info("Nenhuma cidade encontrada com esses filtros.")
+    else:
+        st.caption(f"{numero(len(dados))} cidades. Clique no título de uma coluna para ordenar.")
+        st.dataframe(dados[[
+            "municipio", "uf", "regiao", "populacao", "ano_populacao", "pib_mil_reais", "ano_pib", "pib_per_capita",
+            "pib_per_capita_media_uf", "crescimento_estrutural_aa", "crescimento_recente_aa",
+            "renda_domiciliar_per_capita", "renda_variacao_real_pct",
+        ]], hide_index=True, width="stretch", column_config={
+            "municipio": "Cidade", "uf": "UF", "regiao": "Região",
+            "populacao": st.column_config.NumberColumn("População", format="localized"),
+            "ano_populacao": st.column_config.NumberColumn("Ano da população", format="%d"),
+            "pib_mil_reais": st.column_config.NumberColumn("PIB (R$ mil)", format="localized"),
+            "ano_pib": st.column_config.NumberColumn("Ano do PIB", format="%d"),
+            "pib_per_capita": st.column_config.NumberColumn("PIB per capita (R$)", format="localized"),
+            "pib_per_capita_media_uf": st.column_config.NumberColumn("PIB per capita do estado (R$)", format="localized"),
+            "crescimento_estrutural_aa": st.column_config.NumberColumn("Cresc. 2010-2022 (% a.a.)", format="%.2f"),
+            "crescimento_recente_aa": st.column_config.NumberColumn("Cresc. desde 2022 (% a.a.)", format="%.2f"),
+            "renda_domiciliar_per_capita": st.column_config.NumberColumn("Renda por pessoa (R$/mês)", format="localized"),
+            "renda_variacao_real_pct": st.column_config.NumberColumn("Renda real 2010-2022 (%)", format="%.1f"),
+        })
+        sem_pib = int(dados["pib_mil_reais"].isna().sum())
+        notas = ["Renda do Censo 2022. População estimada pelo IBGE."]
+        if dados["populacao_pib_interpolada"].fillna(False).any():
+            notas.append("O IBGE não publicou estimativa de população para o ano do PIB, então o PIB per capita usa a média entre o ano anterior e o seguinte.")
+        if sem_pib:
+            notas.append(f"{numero(sem_pib)} cidade(s) dessa lista não têm PIB publicado pelo IBGE.")
+        st.caption(" ".join(notas))
 
     st.markdown("#### Onde estão as cidades com PIB per capita acima da média do próprio estado")
     acima = municipios[municipios["pib_per_capita"] > municipios["pib_per_capita_media_uf"]]
@@ -428,6 +456,10 @@ def main():
         st.error(f"Não foi possível ler os dados. Tente de novo em alguns minutos. ({type(erro).__name__})")
         st.stop()
 
+    if ranking.empty:
+        st.title("Radar de Expansão")
+        st.warning("O ranking ainda não foi calculado. Rode a transformação e recarregue a página.")
+        st.stop()
     mostrar_topo(pd.Timestamp(ranking["atualizado_em"].max()).tz_convert("America/Sao_Paulo"))
     mostrar_momento(macro)
     recomendacao, calculo, cidades, cenario = st.tabs(["Recomendação", "Como a nota é calculada", "Consulta por cidade", "Cenário econômico"])

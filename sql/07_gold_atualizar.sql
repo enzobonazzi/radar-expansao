@@ -11,7 +11,40 @@ language plpgsql
 as $$
 declare
     resumo jsonb;
+    v_ufs integer;
+    v_ano_populacao smallint;      -- anos de referência: o mais recente que cobre todas as UFs
+    v_ano_pib smallint;
+    v_ano_renda smallint;
+    v_ano_unidades smallint;
+    v_ano_unidades_inicio smallint;
 begin
+    -- 0. Anos de referência ---------------------------------------------------
+    -- Um ano só vale para o Brasil quando todas as UFs já têm dado nele. Se a atualização
+    -- trouxer um ano novo para parte das UFs, a gold continua no ano anterior, que está
+    -- completo, em vez de comparar cidades de anos diferentes ou tirar do ranking as UFs
+    -- que ainda não chegaram.
+    select count(*) into v_ufs from silver.dim_estado;
+
+    select max(ano) into v_ano_populacao from (
+        select f.ano from silver.fato_populacao f join silver.dim_municipio m using (municipio_id)
+         where f.origem = 'estimativa' and f.populacao is not null
+         group by f.ano having count(distinct m.uf_id) = v_ufs) x;
+
+    select max(ano) into v_ano_pib from (
+        select f.ano from silver.fato_pib f join silver.dim_municipio m using (municipio_id)
+         where f.pib_mil_reais is not null
+         group by f.ano having count(distinct m.uf_id) = v_ufs) x;
+
+    select max(ano) into v_ano_renda from (
+        select f.ano from silver.fato_renda_censo f join silver.dim_municipio m using (municipio_id)
+         where f.renda_domiciliar_per_capita is not null
+         group by f.ano having count(distinct m.uf_id) = v_ufs) x;
+
+    select max(ano), min(ano) into v_ano_unidades, v_ano_unidades_inicio from (
+        select f.ano from silver.fato_unidades_locais f join silver.dim_municipio m using (municipio_id)
+         where f.unidades is not null
+         group by f.ano having count(distinct m.uf_id) = v_ufs) x;
+
     -- 1. Indicadores por município (perguntas 1 a 5) -------------------------
 
     delete from gold.indicadores_municipio;
@@ -22,18 +55,16 @@ begin
                         max(populacao) filter (where origem = 'censo')) as populacao
           from silver.fato_populacao
          group by municipio_id, ano
-    ), populacao_recente as (     -- estimativa mais recente com valor
-        select distinct on (municipio_id) municipio_id, ano, populacao
+    ), populacao_recente as (     -- estimativa do ano de referência
+        select municipio_id, ano, populacao
           from silver.fato_populacao
-         where origem = 'estimativa' and populacao is not null
-         order by municipio_id, ano desc
+         where origem = 'estimativa' and populacao is not null and ano = v_ano_populacao
     ), censo as (
         select municipio_id, populacao from silver.fato_populacao where origem = 'censo' and ano = 2022
-    ), pib_recente as (           -- PIB mais recente com valor
-        select distinct on (municipio_id) municipio_id, ano, pib_mil_reais
+    ), pib_recente as (           -- PIB do ano de referência
+        select municipio_id, ano, pib_mil_reais
           from silver.fato_pib
-         where pib_mil_reais is not null
-         order by municipio_id, ano desc
+         where pib_mil_reais is not null and ano = v_ano_pib
     ), pib_com_populacao as (
         -- População do ano do PIB. Se o IBGE não tem estimativa para o ano, usa a média
         -- geométrica entre o ano anterior e o seguinte, e marca como interpolada.
@@ -44,11 +75,11 @@ begin
           left join populacao_ano no_ano on no_ano.municipio_id = p.municipio_id and no_ano.ano = p.ano
           left join populacao_ano antes  on antes.municipio_id  = p.municipio_id and antes.ano  = p.ano - 1
           left join populacao_ano depois on depois.municipio_id = p.municipio_id and depois.ano = p.ano + 1
-    ), renda as (                 -- rendimento domiciliar per capita do Censo mais recente
-        select distinct on (municipio_id) municipio_id, ano, renda_domiciliar_per_capita
+    ), renda as (                 -- rendimento domiciliar per capita do Censo de referência.
+                                  -- Quem não tem esse ano fica sem renda: não vale o Censo anterior.
+        select municipio_id, ano, renda_domiciliar_per_capita
           from silver.fato_renda_censo
-         where renda_domiciliar_per_capita is not null
-         order by municipio_id, ano desc
+         where renda_domiciliar_per_capita is not null and ano = v_ano_renda
     ), renda_anterior as (        -- a mesma medida no Censo anterior
         select distinct on (f.municipio_id) f.municipio_id, f.ano, f.renda_domiciliar_per_capita
           from silver.fato_renda_censo f
@@ -69,7 +100,7 @@ begin
     ), oscilacao as (             -- desvio padrão das 10 últimas variações. Sem as 10, fica nulo
         select municipio_id, stddev_samp(variacao_pct) as oscilacao_pib
           from variacao_pib
-         where ano > (select max(ano) from silver.fato_pib where pib_mil_reais is not null) - 10
+         where ano > v_ano_pib - 10 and ano <= v_ano_pib
          group by municipio_id
         having count(variacao_pct) = 10
     ), media_uf as (
@@ -178,8 +209,8 @@ begin
                max(peso_pct) filter (where criterio = 'ritmo_abertura')         as peso_ritmo
           from gold.criterios_vertical
          group by vertical_id
-    ), anos_cempre as (           -- primeiro e último ano do CEMPRE carregado
-        select min(ano) as ano_inicio, max(ano) as ano_atual from silver.fato_unidades_locais
+    ), anos_cempre as (           -- primeiro e último ano do CEMPRE com todas as UFs
+        select v_ano_unidades_inicio as ano_inicio, v_ano_unidades as ano_atual
     ), unidades as (              -- unidades da classe nos dois anos
         select u.cnae_id, u.municipio_id, a.ano_inicio, a.ano_atual,
                max(u.unidades) filter (where u.ano = a.ano_atual)  as unidades_atual,
@@ -247,6 +278,8 @@ begin
       from final;
 
     select jsonb_build_object(
+        'anos_referencia', jsonb_build_object('populacao', v_ano_populacao, 'pib', v_ano_pib, 'renda', v_ano_renda,
+                                              'unidades', v_ano_unidades, 'unidades_inicio', v_ano_unidades_inicio),
         'indicadores_municipio', (select count(*) from gold.indicadores_municipio),
         'contexto_macro', (select count(*) from gold.contexto_macro),
         'ranking_expansao', (select count(*) from gold.ranking_expansao),

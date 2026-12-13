@@ -48,11 +48,11 @@ def main():
                 continue
             try:
                 resposta = buscar_json(lote.endpoint, lote.parametros)
+                gravar_na_bronze(conexao, lote, resposta)
             except ErroDeBusca as erro:
                 falhas.append(lote.chave_lote)
                 print(f"[{numero}/{len(lotes)}] FALHA {lote.conjunto}: {erro}", flush=True)
                 continue
-            gravar_na_bronze(conexao, lote, resposta)
             gravados += 1
             print(f"[{numero}/{len(lotes)}] {lote.conjunto} {lote.parametros.get('localidades', '')}", flush=True)
 
