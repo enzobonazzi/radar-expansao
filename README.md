@@ -29,10 +29,11 @@ Os critérios, os pesos e as justificativas estão no [prd.md](prd.md). Os pesos
 
 ```text
 IBGE + BCB (APIs)
-      │  Python (requests, lotes por UF, try/except)
+      │  carga inicial: Python (requests, lotes por UF, try/except)
+      │  atualização semanal: n8n
       ▼
 bronze  JSON bruto (jsonb) + fonte, endpoint, parâmetros e data
-      ▼
+      ▼  transformação em SQL, dentro do banco
 silver  modelo estrela: dim_regiao, dim_estado, dim_municipio, dim_calendario, dim_vertical,
         fato_populacao, fato_pib, fato_crescimento_censo, fato_macro, fato_unidades_locais
       ▼
@@ -40,8 +41,8 @@ gold    indicadores_municipio, contexto_macro, criterios_vertical e ranking_expa
       ▼
 Streamlit (Streamlit Cloud): vertical + recorte → 5 cidades com justificativa
 
-ops     log_execucoes: registro das execuções automáticas
-n8n     agenda a atualização e o ping diário contra a pausa do banco
+ops     log_execucoes: registro das execuções
+n8n     busca os períodos novos toda semana e faz o ping diário contra a pausa do banco
 ```
 
 O banco é um Postgres no Supabase (plano gratuito), com os schemas `bronze`, `silver`, `gold` e `ops`. Todo fato da silver guarda o `bronze_id` de origem, então qualquer número da gold pode ser rastreado até a resposta original da API. Detalhes em [spec.md](spec.md).
@@ -76,7 +77,15 @@ Para criar o banco, aplique os arquivos de [sql/](sql/) em ordem (`01` a `05`) n
 
 No Windows, o Controle de Aplicativo Inteligente pode bloquear o Python da `.venv` e o driver do Postgres (os error 4551).
 
-Os scripts de ingestão e o dashboard ainda não existem. Quando existirem, os comandos entram aqui e no [spec.md](spec.md).
+Carga inicial da bronze, com todo o histórico das duas APIs:
+
+```bash
+uv run python -m src.ingestao.carga_inicial
+```
+
+Ela é idempotente: o lote que já foi gravado é pulado sem chamar a API, e um lote que falhar é buscado na execução seguinte.
+
+A transformação (em SQL) e o dashboard ainda não existem. Quando existirem, os comandos entram aqui e no [spec.md](spec.md).
 
 ## Estrutura do repositório
 
@@ -105,7 +114,7 @@ O n8n roda numa VPS própria. Hoje há dois workflows publicados, exportados em 
 - `radar-expansao-ping-registrado`: todo dia às 06:05 consulta o Supabase, para evitar a pausa do plano gratuito por inatividade, e grava `sucesso` ou `erro` em `ops.log_execucoes`.
 - `radar-expansao-ping-diario`: versão anterior, sem registro, às 06:00. Redundante, deve ser desativada.
 
-A atualização semanal das três camadas ainda será construída. Ela buscará só os períodos novos, para não esgotar o limite de armazenamento. Falta o print de uma execução bem-sucedida.
+A atualização semanal das três camadas ainda será construída. Ela será feita só pelo n8n, sem Python: busca os períodos novos nas APIs, grava na bronze e chama as funções SQL que refazem a silver e a gold. Buscar só o que é novo evita esgotar o limite de armazenamento. Falta o print de uma execução bem-sucedida.
 
 ## Como eu usei IA neste projeto
 

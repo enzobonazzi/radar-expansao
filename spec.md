@@ -11,21 +11,32 @@
  IBGE (localidades, agregados)        BCB (SGS 432, 10813)
             │                                  │
             └──────────────┬───────────────────┘
-                           ▼
-                 src/ingestao  (requests, lotes, try/except)
+                           │  quem busca e grava o JSON bruto:
+                           │   - carga inicial: Python (src/ingestao)
+                           │   - atualização semanal: n8n (HTTP Request + Postgres)
                            ▼
         ┌──────────────────────────────────────────┐
         │ Postgres (Supabase)                      │
         │  bronze  → JSON bruto (jsonb) + metadados │
+        │     │  silver.atualizar()   (SQL)         │
         │  silver  → modelo estrela (dim_ / fato_)  │
+        │     │  gold.atualizar()     (SQL)         │
         │  gold    → tabelas por pergunta do PRD    │
         │  ops     → registro das execuções         │
         └──────────────────────────────────────────┘
-                           ▲                 │
-          n8n (agendamento semanal)          ▼
-          dispara ingestão + transformação   src/app (Streamlit Cloud):
-                                             vertical + recorte → 5 cidades
+                                             │
+                                             ▼
+                                   src/app (Streamlit Cloud):
+                                   vertical + recorte → 5 cidades
 ```
+
+Divisão de responsabilidades:
+
+- **Buscar e gravar na bronze** é feito por dois caminhos: o Python, na carga inicial de todo o histórico, e o n8n, na atualização semanal dos períodos novos. Os dois gravam no mesmo formato e com a mesma chave de lote.
+- **Transformar** é feito só no banco, por funções SQL. O Python e o n8n chamam as mesmas funções, então a regra de negócio existe num lugar só.
+- **Apresentar** é feito pelo Streamlit, que só lê a gold.
+
+Por que assim: o n8n roda numa VPS sem Python. Com a transformação em SQL, ele atualiza as três camadas usando só o acesso ao banco que já tem, sem servidor extra e sem duplicar a regra de transformação.
 
 ## 2. Fontes de dados
 
@@ -80,15 +91,17 @@ Teste de 13/12/2026 ([exploracao/explorar_verticais.py](exploracao/explorar_vert
 - No CEMPRE, as seis classes vão juntas na mesma chamada por UF (a maior, MG, tem cerca de 15.000 valores). São 27 chamadas para todas as verticais.
 - Não usar `N6[N2[{regiao}]]`: a chamada do Centro-Oeste devolve 63 municípios do Norte (62 de TO e 1 de RO), o que duplica linhas.
 - Nunca pedir todos os municípios com todos os anos numa só chamada.
-- Timeout explícito, `try/except`, até 3 tentativas com espera crescente.
-- Falha em um lote não derruba os demais: o lote é registrado como falho e reprocessado na próxima execução.
-- Séries do BCB: janelas de no máximo 10 anos por chamada.
+- Timeout explícito, `try/except`, até 3 tentativas com espera crescente (`REQUEST_TIMEOUT_SECONDS` e `MAX_RETRIES` no `.env`).
+- Falha em um lote não derruba os demais: a carga segue, lista as falhas no fim e registra o resultado em `ops.log_execucoes`. Rodar de novo busca só os lotes que faltaram.
+- Cada lote tem uma chave (`chave_lote`, seção 4.1). O lote que já está na bronze é pulado sem chamar a API.
+- Séries do BCB: janelas de no máximo 10 anos por chamada, a partir de 2000 (2000 a 2009, 2010 a 2019 e 2020 até o dia da carga).
+- A API do BCB tem períodos de instabilidade: em 13/12/2026 as consultas por intervalo de datas devolveram HTTP 502 e 503 por vários minutos, enquanto a consulta dos últimos valores respondia.
 
 ## 4. Modelo de dados
 
 ### 4.1 Bronze
 
-Uma tabela por fonte, dado exatamente como veio.
+Uma tabela por fonte, dado exatamente como veio. Uma linha por lote, isto é, por chamada à API.
 
 `bronze.ibge_raw` e `bronze.bcb_raw`
 
@@ -96,10 +109,29 @@ Uma tabela por fonte, dado exatamente como veio.
 | --- | --- | --- |
 | id | bigserial PK | Identificador |
 | fonte | text | `IBGE` ou `BCB` |
-| endpoint | text | URL base chamada |
-| parametros | jsonb | Parâmetros usados (agregado, variável, período, localidades) |
+| conjunto | text | O que o lote contém (lista abaixo). É por ele que a transformação escolhe as linhas |
+| chave_lote | text, única | Identidade do lote. Impede gravar o mesmo pedido duas vezes |
+| endpoint | text | URL chamada, sem a query string |
+| parametros | jsonb | Query string enviada (localidades, classificação, datas) |
 | resposta | jsonb | JSON original, sem transformação |
 | ingerido_em | timestamptz | Data e hora da ingestão (default `now()`) |
+
+Conjuntos e formato da chave:
+
+| Conjunto | Origem | `chave_lote` |
+| --- | --- | --- |
+| `localidades_estados`, `localidades_municipios` | IBGE localidades | `<conjunto>\|<AAAA-MM>` (permite uma consulta nova por mês) |
+| `populacao_estimada` | 6579 / 9324 | `<conjunto>\|<localidades>\|<períodos separados por \|>` |
+| `populacao_censo`, `area_censo` | 4714 / 93 e 6318 | idem |
+| `crescimento_censo` | 4709 / 10605 | idem |
+| `pib` | 5938 / 37 | idem |
+| `ipca` | 7060 / 63 | idem, com `\|<classificação>` no fim |
+| `unidades_locais` | 9528 / 706 | idem, com `\|<classificação>` no fim |
+| `selic`, `cambio` | SGS 432 e 10813 | `<conjunto>\|<data inicial>\|<data final>`, datas em `AAAA-MM-DD` |
+
+Exemplo: `pib|N6[N3[31]]|2002|2003|...|2023` na carga inicial e `pib|N6[N3[31]]|2024` quando o n8n buscar só o ano novo.
+
+Quem grava usa `insert ... on conflict (chave_lote) do nothing`. Um período pode aparecer em mais de um lote (por exemplo, numa nova carga completa): a silver fica com o valor do lote ingerido por último.
 
 ### 4.2 Silver (modelo estrela)
 
@@ -162,6 +194,13 @@ Para mudar um peso, altera-se o PRD e esse arquivo no mesmo commit, e roda-se o 
 
 ## 5. Regras de transformação
 
+A transformação é SQL dentro do banco, versionada em `sql/`. São duas funções, ainda a escrever:
+
+- `silver.atualizar()`: lê a bronze inteira e refaz as dimensões e os fatos.
+- `gold.atualizar()`: lê a silver e refaz as tabelas da gold, inclusive o ranking das seis verticais.
+
+As duas são idempotentes: usam `insert ... on conflict do update`, então rodar de novo chega ao mesmo resultado. Reprocessar tudo a cada execução é viável porque a bronze é pequena (cerca de 3,5 MB). O Python (`src/transformacao/`) e o n8n apenas chamam as funções.
+
 ### 5.1 Bronze para silver
 
 1. Achatar o JSON aninhado do IBGE: uma linha por localidade + período + valor.
@@ -197,7 +236,9 @@ A tela não transforma dado. Ela filtra `gold.ranking_expansao` pela vertical e 
 
 ## 6. Carga de dados novos (incremental)
 
-Regra central: nunca rebaixar todo o histórico a cada semana. A carga completa ocupa cerca de 3,6 MB na bronze, e repetida toda semana esgotaria o limite de 500 MB do plano gratuito em cerca de 2 anos. A atualização busca só os períodos novos.
+Regra central: nunca baixar de novo todo o histórico a cada semana. A carga completa ocupa cerca de 3,5 MB na bronze, e repetida toda semana esgotaria o limite de 500 MB do plano gratuito em cerca de 2 anos. A atualização busca só os períodos novos.
+
+A atualização é feita só pelo n8n, sem Python: ele busca nas APIs com o nó HTTP Request, grava na bronze com o nó Postgres e chama as funções de transformação.
 
 Workflows no n8n (VPS própria, fuso America/Sao_Paulo):
 
@@ -209,19 +250,27 @@ Workflows no n8n (VPS própria, fuso America/Sao_Paulo):
 
 Passos da atualização semanal:
 
-1. Consulta o último período salvo em cada fato (`max(ano)`, `max(data)`).
-2. Consulta as APIs por períodos posteriores a esse.
-3. Se houver novidade: ingere na bronze, reprocessa silver e gold.
-4. Sem novidade: encerra.
-5. Em qualquer caso, registra o resultado em `ops.log_execucoes`.
+1. Consulta no banco o último período de cada fato (`max(ano)`, `max(data)`).
+2. IBGE: consulta `/api/v3/agregados/{agregado}/periodos` de cada agregado e compara com o que está salvo. Para cada período novo, faz as 27 chamadas por UF e grava cada resposta na bronze, com a chave de lote do período.
+3. BCB: pede cada série do dia seguinte ao último salvo até hoje e grava a resposta na bronze.
+4. Se algo novo foi gravado, executa `select silver.atualizar()` e `select gold.atualizar()`.
+5. Em qualquer caso, registra o resultado em `ops.log_execucoes` (workflow `atualizacao_semanal`).
+
+Cuidados:
+
+- As URLs e a divisão por UF ficam em dois lugares, no Python e no workflow. Mudança de endpoint ou de formato da chave de lote precisa ser feita nos dois.
+- A proteção contra duplicar a bronze é a chave única de `chave_lote`, no banco. Ela vale para os dois caminhos.
+- Na carga inicial, a última janela do BCB termina no dia da execução. Rodar a carga em outro dia grava uma janela nova, com os mesmos dias e mais alguns. A silver não duplica, mas a bronze ganha uma linha.
 
 ## 7. Stack
 
 | Camada | Tecnologia |
 | --- | --- |
 | Linguagem | Python 3.11+, gerenciado com uv |
-| Ingestão | requests |
-| Transformação | pandas, SQL |
+| Carga inicial | Python com requests |
+| Atualização semanal | n8n (HTTP Request e Postgres), sem Python |
+| Transformação | SQL, em funções no Postgres |
+| pandas | Só na exploração e, se preciso, no Streamlit |
 | Cliente Postgres | psycopg 3 |
 | Banco | PostgreSQL 17 no Supabase, plano gratuito (schemas bronze, silver, gold e ops). Conexão pelo session pooler, com SSL e o certificado do Supabase |
 | Automação | n8n em VPS própria, com o nó Postgres (o nó Supabase não acessa schemas fora da API pública) |
@@ -241,11 +290,13 @@ cp .env.example .env            # preencher DATABASE_URL (session pooler do Supa
 # 3. Banco (uma vez, idempotente): aplicar em ordem no SQL Editor do Supabase ou com psql
 #    sql/01_schemas_bronze.sql, sql/02_silver.sql, sql/03_gold.sql, sql/04_ops.sql, sql/05_verticais.sql
 
-# 4. Pipeline  (comandos a confirmar quando o código existir)
-uv run python -m src.ingestao.<modulo>
+# 4. Carga inicial da bronze (idempotente: pula o que já foi gravado)
+uv run python -m src.ingestao.carga_inicial
+
+# 5. Transformação  (a escrever: chama silver.atualizar() e gold.atualizar())
 uv run python -m src.transformacao.<modulo>
 
-# 5. Dashboard
+# 6. Dashboard
 uv run streamlit run src/app/main.py
 ```
 
@@ -253,7 +304,9 @@ Observação de ambiente: em máquinas Windows com o Controle de Aplicativo Inte
 
 ## 9. Hospedagem e capacidade
 
-Situação do Supabase em 13/12/2026: 11 MB usados de 500 MB, as 17 tabelas criadas, só as de configuração e `ops.log_execucoes` com linhas, e nenhuma pausa por inatividade desde 19/11/2026.
+Situação do Supabase em 13/12/2026, depois da carga inicial da bronze: 15 MB usados de 500 MB. A bronze tem 171 lotes (165 do IBGE e 6 do BCB) e ocupa cerca de 4 MB. A silver e a gold ainda estão vazias, exceto as tabelas de configuração. Nenhuma pausa por inatividade desde 19/11/2026.
+
+A carga inicial levou cerca de 11 minutos, 8 deles no IBGE. O restante foi espera por uma instabilidade da API do BCB, que exigiu rodar a carga três vezes. Sem a instabilidade, o BCB leva segundos.
 
 Estimativa para o escopo de seis verticais: o CEMPRE passa a ter cerca de 100 mil linhas (6 classes × 3 anos × 5.571 municípios), contra 211.660 do teste abaixo, que carregou duas classes desde 2006. O banco completo deve ficar perto de 57 MB.
 

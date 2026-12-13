@@ -12,13 +12,13 @@ Este arquivo vale para qualquer assistente de IA que trabalhe neste repositório
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/ingestao/` | Scripts que chamam IBGE e BCB e gravam na bronze |
-| `src/transformacao/` | Scripts de bronze para silver e de silver para gold |
+| `src/ingestao/` | Carga inicial: scripts Python que chamam IBGE e BCB e gravam na bronze |
+| `src/transformacao/` | Script que chama as funções SQL de transformação. A regra fica em `sql/`, e não aqui |
 | `src/app/` | Aplicação Streamlit |
-| `n8n/` | Workflow exportado (`.json`) e print da execução |
+| `n8n/` | Workflows exportados (`.json`) e print da execução. A atualização semanal é feita só pelo n8n, sem Python |
 | `prompts/` | Registro dos prompts usados, uma nota por etapa |
 | `docs/` | Prints e imagens usados no README, relatório de exploração das APIs e comparativo de verticais |
-| `sql/` | DDL numerado (`01_schemas_bronze.sql`, `02_silver.sql`, `03_gold.sql`, `04_ops.sql`) e `05_verticais.sql`, com as verticais e os pesos do ranking. Idempotente, rodar em ordem |
+| `sql/` | DDL numerado (`01_schemas_bronze.sql`, `02_silver.sql`, `03_gold.sql`, `04_ops.sql`) e `05_verticais.sql`, com as verticais e os pesos do ranking. As funções de transformação também ficam aqui. Idempotente, rodar em ordem |
 | `exploracao/` | Scripts descartáveis de análise e teste de carga. Não fazem parte do pipeline |
 | `desafio/`, `datacast/` | Material do curso (descrição do desafio, podcast e transcrição). Ficam fora do git |
 
@@ -43,6 +43,9 @@ Este arquivo vale para qualquer assistente de IA que trabalhe neste repositório
 - Tratar as seis verticais com o mesmo código. O que muda por vertical fica em dado (`silver.dim_vertical` e `gold.criterios_vertical`), nunca em `if` por vertical.
 - Rodar Python com `uv run`.
 - Tornar os scripts idempotentes: rodar duas vezes não pode duplicar dados.
+- Gravar na bronze sempre com `chave_lote` e `on conflict (chave_lote) do nothing`, no formato do `spec.md` (seção 4.1).
+- Escrever a transformação em SQL, nas funções `silver.atualizar()` e `gold.atualizar()`. O Python e o n8n só gravam na bronze e chamam essas funções.
+- Alterar o Python e o workflow do n8n no mesmo commit quando mudar um endpoint, a divisão em lotes ou o formato da chave de lote.
 - Explicar o que mudou e por quê ao final de cada tarefa.
 - Registrar o prompt relevante em `prompts/` (prompt, o que a IA entregou, o que foi ajustado).
 
@@ -50,6 +53,7 @@ Este arquivo vale para qualquer assistente de IA que trabalhe neste repositório
 
 - Apagar ou sobrescrever dados da bronze.
 - Transformar dado na ingestão. Transformação só na silver e na gold.
+- Escrever regra de transformação em Python, em pandas ou em nós do n8n. Ela teria de existir em dois lugares.
 - Colocar chaves, senhas ou URLs de conexão no código ou em commits.
 - Alterar o modelo de dados sem atualizar o `spec.md`.
 - Criar tabela na gold que não responda a uma pergunta do `prd.md`.
