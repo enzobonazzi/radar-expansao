@@ -66,4 +66,4 @@ Os cenários abaixo vêm da leitura do código. Não foram provocadas falhas em 
 
 ## Como repetir a avaliação
 
-Use o [agente revisor](../.codex/agents/revisor.toml) em uma sessão do Codex com agentes de projeto habilitados. Solicite um parecer por etapa e um para o pitch. Consolide os resultados com a revisão Git e a data do banco. O enunciado está em `desafio/desafio.md` e fica fora do Git.
+Use o agente revisor (configuração local do Codex, fora do repositório) em uma sessão do Codex com agentes de projeto habilitados. Solicite um parecer por etapa e um para o pitch. Consolide os resultados com a revisão Git e a data do banco. O enunciado está em `desafio/desafio.md` e fica fora do Git.
