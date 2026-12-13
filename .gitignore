@@ -26,6 +26,8 @@ Thumbs.db
 # Material de apoio do curso (não vai para o repositório)
 DataCast/
 Desafio/
+datacast/
+desafio/
 
 # Ferramentas locais
 .claude/
