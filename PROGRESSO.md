@@ -120,7 +120,7 @@ O ranking roda e os números batem com a exploração de novembro (mediana do PI
 2. Tirar o print de uma execução bem-sucedida do workflow de atualização no n8n e incluir no README. Ele roda todo dia às 06:30.
 6. Depois da avaliação, voltar o agendamento do workflow para semanal.
 3. Revisar os registros de `prompts/`, que foram rascunhados pela IA.
-4. Revisar os 6 slides da apresentação, que estão em `entrega/`.
+4. Revisar os 6 slides da apresentação, que estão em `entrega/`. Em 13/12/2026 os textos foram ajustados (agendamento diário temporário, data do cenário econômico) e os seis slides foram conferidos em imagem, renderizados pelo PowerPoint.
 7. Pontos da revisão externa ainda abertos: contar na silver as linhas rejeitadas por código de município desconhecido, validar a instalação do zero num banco isolado e registrar um teste de leitura da tela em 30 segundos com uma pessoa de fora.
 5. Trocar a senha do banco e atualizá-la no `.env`, na credencial do n8n e no Secret do Streamlit.
 
