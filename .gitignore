@@ -35,3 +35,4 @@ graphify-out/
 
 # Configuração local de ferramentas de IA (não é usada pelo projeto)
 .mcp.json
+.codex/
