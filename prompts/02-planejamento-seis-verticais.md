@@ -147,3 +147,14 @@ O app em `src/app/main.py`, seguindo a seção 5.6 do PRD: escolha do ramo e do 
 
 ### O que foi ajustado
 Para a tela ler só a gold, a IA criou a visão `gold.verticais`. As frases dos motivos são montadas na tela com os valores e as notas já gravados, sem recalcular nada. Os textos da tela são da IA e ainda não foram revisados pela pessoa.
+
+## 12. Correções depois da revisão externa
+
+### Prompt
+> Pedi uma revisão ao seu amigo da openai [...] tem pendências minhas e suas aí. dá uma olhada e toca a sua parte
+
+### O que a IA entregou
+A IA leu o parecer em [docs/avaliacao.md](../docs/avaliacao.md), feito por outra ferramenta (registro em [03-revisao-entrega.md](03-revisao-entrega.md)), e corrigiu os pontos técnicos: a gold passou a usar só anos com as 27 UFs completas, a bronze passou a recusar resposta vazia ou fora do formato (no Python e no n8n, pela mesma função SQL), a renda deixou de poder recuar para o Censo anterior, e a consulta por cidade ganhou busca, a lista completa e o PIB total. Cada correção teve um teste de aceite, descrito no spec.
+
+### O que foi ajustado
+A revisão cruzada foi ideia da pessoa. A IA concordou com os dois riscos principais e os reproduziu em simulação antes de corrigir. Ficaram abertos, por escolha da IA, a contagem de linhas rejeitadas na silver, a instalação do zero num banco isolado e o teste de leitura da tela com uma pessoa de fora.
