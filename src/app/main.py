@@ -107,6 +107,7 @@ header[data-testid="stHeader"] { background: transparent; height: 0; }
 @media (max-width: 640px) {
   .momento { padding: 16px; gap: 14px 10px; }
   .escopo { margin-top: 4px; }
+  .kpi .delta { white-space: normal; }
   .momento .sinal { flex: 1 1 100%; }
   .kpi { flex: 1 1 30%; min-width: 0; }
   .kpi .valor { font-size: 19px; }
@@ -199,6 +200,9 @@ def frase(criterio, cidade):
     if criterio == "concorrencia":
         return "Concorrência", (f"{numero(cidade['unidades_atual'])} estabelecimentos do ramo "
                 f"({numero(valor, 1)} por 100 mil habitantes), menos que {nota}% das cidades avaliadas.")
+    if cidade["ano_unidades_atual"] == cidade["ano_unidades_inicio"]:
+        return "Ritmo de abertura", (f"Só há um ano de dados ({int(cidade['ano_unidades_atual'])}), então ainda não dá para medir o ritmo. "
+                                     "O critério não diferencia as cidades por enquanto.")
     saldo = cidade["unidades_atual"] - cidade["unidades_inicio"]
     return "Ritmo de abertura", (f"Saldo de {com_sinal(saldo, 0)} estabelecimentos entre {int(cidade['ano_unidades_inicio'])} e "
             f"{int(cidade['ano_unidades_atual'])} (de {numero(cidade['unidades_inicio'])} para {numero(cidade['unidades_atual'])}), "
@@ -348,8 +352,31 @@ def escolher_recorte(ranking, verticais, criterios, municipios):
     pesos = criterios[criterios["vertical_id"] == vertical["vertical_id"]].set_index("criterio")["peso_pct"].to_dict()
     # Cidades do recorte com o porte mínimo que ficaram fora por falta de dado em algum critério.
     do_recorte = municipios if tipo == "Brasil" else municipios[municipios["regiao" if tipo == "Região" else "uf"] == local]
-    sem_dado = int((do_recorte["populacao"] >= vertical["populacao_minima"]).sum()) - len(do_ramo)
+    com_porte = do_recorte[do_recorte["populacao"] >= vertical["populacao_minima"]]
+    sem_dado = com_porte[~com_porte["municipio_id"].isin(do_ramo["municipio_id"])]
     return vertical, pesos, do_ramo, tipo, local, sem_dado
+
+
+# O que pode faltar a uma cidade para entrar no ranking, na ordem em que a tela explica.
+DADOS_DO_RANKING = {
+    "renda_domiciliar_per_capita": "renda",
+    "crescimento_estrutural_aa": "crescimento de 2010 a 2022",
+    "crescimento_recente_aa": "crescimento recente",
+    "oscilacao_pib": "histórico do PIB",
+}
+
+
+def mostrar_sem_dado(sem_dado):
+    """Lista pelo nome as cidades com o porte mínimo que ficaram fora, e o dado que faltou."""
+    if sem_dado.empty:
+        return
+    linhas = []
+    for _, cidade in sem_dado.sort_values("populacao", ascending=False).head(15).iterrows():
+        faltas = [rotulo for coluna, rotulo in DADOS_DO_RANKING.items() if pd.isna(cidade[coluna])]
+        linhas.append(f"{cidade['municipio']} ({cidade['uf']}): sem {', '.join(faltas) if faltas else 'contagem de estabelecimentos do ramo'}")
+    titulo = "Uma cidade com o porte mínimo ficou" if len(sem_dado) == 1 else f"{numero(len(sem_dado))} cidades com o porte mínimo ficaram"
+    resto = f" e mais {numero(len(sem_dado) - 15)}" if len(sem_dado) > 15 else ""
+    st.warning(f"**Sem dado suficiente.** {titulo} fora da lista, porque falta dado em algum critério: {'; '.join(linhas)}{resto}. Nenhum valor é inventado.", icon="⚠️")
 
 
 def aba_recomendacao(vertical, pesos, do_ramo, local, sem_dado):
@@ -361,15 +388,16 @@ def aba_recomendacao(vertical, pesos, do_ramo, local, sem_dado):
         unsafe_allow_html=True)
     if vertical["concorrencia_precisao"] == "aproximada":
         st.warning(vertical["observacao"], icon="⚠️")
+    mostrar_sem_dado(sem_dado)
     if do_ramo.empty:
-        st.info("Nenhuma cidade desse recorte atinge o porte mínimo do ramo.")
+        if sem_dado.empty:
+            st.info(f"Nenhuma cidade desse recorte atinge o porte mínimo de {numero(vertical['populacao_minima'])} habitantes.")
+        else:
+            st.info("Nenhuma cidade desse recorte pôde ser avaliada: as que têm o porte mínimo estão sem dado suficiente.")
         return
     if len(do_ramo) < 5:
-        quantas = "Apenas uma cidade desse recorte atinge" if len(do_ramo) == 1 else f"Apenas {numero(len(do_ramo))} cidades desse recorte atingem"
-        st.info(f"{quantas} o porte mínimo de {numero(vertical['populacao_minima'])} habitantes.")
-    if sem_dado > 0:
-        st.caption(("Uma cidade com o porte mínimo ficou" if sem_dado == 1 else f"{numero(sem_dado)} cidades com o porte mínimo ficaram")
-                   + " fora da lista por falta de dado em algum critério.")
+        quantas = "Apenas uma cidade desse recorte entrou" if len(do_ramo) == 1 else f"Apenas {numero(len(do_ramo))} cidades desse recorte entraram"
+        st.info(f"{quantas} na avaliação, com o porte mínimo de {numero(vertical['populacao_minima'])} habitantes e dado em todos os critérios.")
     for posicao, (_, cidade) in enumerate(do_ramo.sort_values("posicao_brasil").head(5).iterrows(), start=1):
         mostrar_cidade(posicao, cidade, pesos)
 
@@ -457,7 +485,7 @@ def aba_cidades(municipios, tipo, local):
         dados = dados.round({"pib_mil_reais": 0, "pib_per_capita": 0, "pib_per_capita_media_uf": 0, "renda_domiciliar_per_capita": 0,
                              "crescimento_estrutural_aa": 2, "crescimento_recente_aa": 2, "renda_variacao_real_pct": 1})
         with st.container(border=True, key="bloco_cidades"):
-            st.caption(f"{numero(len(dados))} cidade(s). Clique no título de uma coluna para ordenar.")
+            st.caption(("Uma cidade" if len(dados) == 1 else f"{numero(len(dados))} cidades") + ". Clique no título de uma coluna para ordenar.")
             st.dataframe(dados[[
                 "municipio", "uf", "regiao", "populacao", "pib_mil_reais", "pib_per_capita",
                 "pib_per_capita_media_uf", "crescimento_estrutural_aa", "crescimento_recente_aa",

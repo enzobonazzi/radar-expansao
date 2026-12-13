@@ -20,3 +20,9 @@ Revisão do autor pendente. As recomendações ainda não foram aplicadas ao pro
 > repita a revisão, verifique se ficou OK
 
 Após as correções até b0f407f, o Codex repetiu a revisão com três agentes, testes do Streamlit e consultas somente leitura. A [segunda avaliação](../docs/reavaliacao.md) registra os resultados e as pendências. Não foram aplicadas novas mudanças ao produto nesta rodada.
+
+## Terceira rodada em 13/12/2026
+
+> Implementados, verifique
+
+O Codex e três agentes revisaram as mudanças de 5d7fb31. A [terceira avaliação](../docs/terceira-revisao.md) reúne os testes, os resultados no banco e uma consulta que reproduz a falha restante na Bronze. Ajustes do autor pendentes.

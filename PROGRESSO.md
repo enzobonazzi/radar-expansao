@@ -51,6 +51,7 @@ A fundação continua valendo: exploração das APIs, banco no Supabase com as c
 - 13/12/2026: revisão externa da entrega, em [docs/avaliacao.md](docs/avaliacao.md). Corrigidos os pontos técnicos: a gold só troca de ano de referência com as 27 UFs completas, a bronze recusa resposta vazia ou fora do formato (no Python e no n8n), a renda não recua para o Censo anterior, a consulta por cidade ganhou busca, todas as cidades e o PIB total, e o ritmo de abertura passou a ser descrito como variação líquida.
 - 13/12/2026: revisão de UX em [docs/revisao-ui-ux.md](docs/revisao-ui-ux.md). Aplicado: ramo e recorte acima das abas, comparação dos pesos dos seis ramos, leitura do momento por ramo com os gatilhos da regra, gráficos lado a lado em cartões com datas em português, abas com nomes curtos e prints do README refeitos. O `.mcp.json` passou a ser ignorado pelo git.
 - 13/12/2026: segunda rodada de revisões ([docs/reavaliacao.md](docs/reavaliacao.md) e [docs/revisao-ui-ux.md](docs/revisao-ui-ux.md)). Corrigidos: o print de recomendação do README, que tinha sido salvo em branco; a validação da bronze, que agora confere os períodos pedidos; a cobertura por classe do CNAE na gold; e a aba de cidades, que passou a seguir o recorte do topo.
+- 13/12/2026: terceira rodada de revisões ([docs/terceira-revisao.md](docs/terceira-revisao.md)). A validação da bronze passou a conferir série por série e classe por classe, e a tela lista pelo nome as cidades com porte mínimo que ficaram fora por falta de dado.
 
 ## Situação do banco em 13/12/2026
 

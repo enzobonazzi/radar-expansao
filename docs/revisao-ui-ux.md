@@ -1,83 +1,51 @@
-# Radar de Expansão | Revisão Visual e de UI/UX (2ª Rodada)
+# Radar de Expansão | Revisão Visual e de UI/UX (3ª Rodada — Parecer Final)
 
-**Data:** 13/12/2026 · Revisão sobre `b0f407f` (após os ajustes de `1423806` e `a686c3b`)  
+**Data:** 13/12/2026 · Revisão sobre `5d7fb31`  
 **Escopo avaliado:** [src/app/main.py](../src/app/main.py), [.streamlit/config.toml](../.streamlit/config.toml), [docs/img/app-recomendacao.png](img/app-recomendacao.png), [docs/img/app-cenario.png](img/app-cenario.png), [README.md](../README.md) e [prd.md](../prd.md).  
 **Objetivo de negócio:** permitir que um diretor ou diretora de expansão entenda em **até 30 segundos** quais cidades priorizar, por que cada uma entrou no ranking, quais os pontos de atenção e se o momento econômico favorece investir agora.
 
 ---
 
-## 1. Evolução desde a 1ª Revisão (O que foi corrigido e validado)
+## 1. Parecer Geral: Aprovado em UI/UX e Apresentação Visual
 
-Praticamente todas as prioridades estruturais da primeira revisão foram implementadas com alta qualidade visual e arquitetural (mantendo os textos de negócio no banco via `silver.dim_vertical.leitura_momento`, sem `if` por vertical no código):
+Todas as pendências visuais, de arquitetura de navegação e de microcopy levantadas nas duas rodadas anteriores foram **resolvidas e validadas**. A interface atingiu um nível de coesão estética, clareza metodológica e fluidez de navegação raro em aplicações Streamlit, cumprindo integralmente o objetivo executivo dos **30 segundos**.
 
-| Item da 1ª Revisão | Estado atual | Como ficou na interface |
+### Checklist de verificação das correções implementadas
+
+| Ponto verificado | Status | Evidência em `5d7fb31` |
 | :--- | :---: | :--- |
-| **Seletor de ramo preso dentro da Aba 1** | ✅ Resolvido | `escolher_recorte()` subiu para **acima das abas** (`L509`), logo abaixo do cabeçalho `.topo`. A troca de ramo atualiza simultaneamente o Momento Econômico, a Recomendação e o Cálculo da nota. |
-| **Espaço vazio quando "Onde procurar = Brasil"** | ✅ Resolvido | A 3ª coluna agora exibe a pílula `.escopo` (`"338 cidades avaliadas no Brasil, com 100.000 habitantes ou mais"`), alinhada em altura (`margin-top: 28px`) aos dois `selectbox`. |
-| **Momento Econômico sem leitura por ramo e gatilhos ambíguos** | ✅ Resolvido | Adicionada a linha contextual **Para `<ramo>`:** vinda da Gold, a explicação clara dos 3 gatilhos (`.gatilhos`), a tendência recente na inflação (`· ▲ subindo` / `▼ caindo`) e o badge verde consistente no Dólar (`+6,1%` abaixo do teto de `10%`). |
-| **Comparação de pesos na aba "Cálculo da nota"** | ✅ Resolvido | Além da tabela do ramo atual, entrou a matriz comparativa **"Os pesos dos seis ramos, lado a lado"**, ambas envolvidas em cartões brancos arredondados (`bloco_pesos` e `bloco_comparativo`), mais a nota explicando a diferença de `0,1` por arredondamento. |
-| **Consulta por cidade limitada ao Top 10/20 e sem PIB total** | ✅ Resolvido | Entraram busca livre por nome (`st.text_input`), filtro encadeado de **Região → Estado**, opção `"Todas as cidades"`, colunas `PIB (R$ mil)`, `Ano do PIB`, `Ano da população` e avisos dinâmicos de população interpolada e cidades sem PIB. |
-| **Gráficos do Cenário Econômico soltos e com datas em inglês** | ✅ Resolvido | Em `docs/img/app-cenario.png` comprova-se o salto visual: os 3 gráficos agora ficam lado a lado em `st.columns(3)` dentro de cartões brancos arredondados (`border-radius: 14px`), com fundo transparente e datas `01/2022` (`%m/%Y`). |
-| **Rótulos das abas para mobile e microcopy** | ✅ Resolvido | Abas enxutas (`Recomendação`, `Cálculo da nota`, `Cidades`, `Cenário`), título ajustado para *"até cinco cidades"*, aviso `st.info` para recortes com `< 5` cidades, observação do CNAE visível em todos os ramos e texto de *saldo de estabelecimentos* no ritmo de abertura. |
+| **P0 — Screenshot `app-recomendacao.png` no README** | ✅ Resolvido | Imagem recapturada após renderização completa: mostra cabeçalho azul-marinho, filtros no topo + pílula `338 cidades avaliadas`, card de Momento Econômico com `acima de 4,5% · ▲ subindo em 3 meses` em linha única (`white-space: nowrap`, `.kpi { flex: 0 1 215px }`) e o cartão completo de Parnamirim (RN). |
+| **P1 — Unificação do recorte global com a aba `Cidades`** | ✅ Resolvido | Removidos os seletores duplicados de Região/Estado na Aba 3. Agora o título anuncia dinamicamente `Consulta por cidade: <local>`, respeita o recorte escolhido no topo da tela e explica na legenda que inclui municípios abaixo do porte mínimo do ramo. |
+| **P1 — Padronização de containers brancos arredondados** | ✅ Resolvido | Tanto a tabela da aba `Cidades` (`bloco_cidades`) quanto o gráfico de barras horizontais (`bloco_regioes`, com `paper_bgcolor="rgba(0,0,0,0)"`) agora usam o mesmo padrão de cartão branco com `border-radius: 14px` e borda `#e3e7ee` das demais abas. |
+| **P1 — Responsividade mobile e gráficos lado a lado** | ✅ Resolvido | Adicionado `.escopo { margin-top: 4px; }` em `@media (max-width: 640px)` e `nticks=4` nos 3 gráficos lado a lado da aba `Cenário`. |
+| **P2 — Redução de sobrecarga horizontal na tabela `Cidades`** | ✅ Resolvido | Função `com_ano()` incorporou os anos diretamente nos títulos (`População 2026`, `PIB 2023 (R$ mil)`, `Renda por pessoa 2022 (R$/mês)`), enxugando a tabela de 13 para **11 colunas** sem perda de informação. |
+| **P2 — Rotulagem do gráfico regional como panorama nacional** | ✅ Resolvido | Título atualizado para *"Panorama do Brasil: onde estão as cidades com PIB per capita acima da média do próprio estado"* + legenda explícita de que o gráfico não muda com o recorte nem com a busca. |
+| **P3 — Concordância verbal, transparência e README** | ✅ Resolvido | Singular/plural tratado em `"1 cidade"` / `"Apenas uma cidade..."`, contagem de cidades acima do porte excluídas por falta de dado (`sem_dado`), badge do IPCA explicitando `"em 3 meses"`, nota do PIB citando `"média geométrica"` e `README.md` alinhado para `"até 5 cidades"`. |
 
 ---
 
-## 2. Novos Achados e Pontos Pendentes de UI/UX (2ª Rodada)
+## 2. Observações Residuais (Não bloqueantes / Polimento opcional)
 
-Abaixo estão os pontos identificados na versão atual (`b0f407f`), ordenados por impacto visual e experiência de navegação:
+Restaram apenas três detalhes sutis de borda, nenhum deles bloqueante para a entrega:
 
-### 2.1. Regressão crítica na imagem `docs/img/app-recomendacao.png` do README (Severidade: Crítica)
-- **Onde:** [docs/img/app-recomendacao.png](img/app-recomendacao.png) referenciada em [README.md](../README.md#L75).
-- **Evidência visual:** O arquivo atual tem apenas **6.489 bytes** (contra ~252 KB anteriormente) e é um **retângulo 100% branco puro**, capturado antes da hidratação do Streamlit. Quem abre o README no GitHub vê um espaço branco vazio no lugar da tela principal do produto, enquanto `app-cenario.png` logo abaixo renderiza perfeitamente.
-- **Correção:** Refazer a captura de `app-recomendacao.png` após o carregamento completo dos filtros, do card de Momento Econômico e dos primeiros cartões de cidades.
+1. **Ordem das verificações quando `do_ramo.empty` por falta de dados (`src/app/main.py`, linhas 364–372):**
+   - Hoje, se `do_ramo.empty` for verdadeiro (`L364`), a função exibe `"Nenhuma cidade desse recorte atinge o porte mínimo do ramo"` e dá `return` **antes** de verificar `if sem_dado > 0:` (`L370`).
+   - *Impacto:* Nos dados atuais das 27 UFs isso nunca ocorre (toda UF com cidade acima do porte mínimo tem dados completos, pois o único município sem dados — Boa Esperança do Norte/MT — está abaixo de 50 mil hab.). Porém, em um cenário futuro em que a única cidade grande de um estado ficasse sem dado em algum critério, a mensagem diria que nenhuma atingiu o porte mínimo em vez de avisar que ficou fora por falta de dado. Além disso, o PRD (seção 5.4, linha 129) menciona listar cidades elegíveis excluídas como `"sem dado suficiente"` (nomeando-as se existirem).
+   - *Ajuste simples (se quiser blindar):* Mover a exibição de `if sem_dado > 0` para antes do `return` de `do_ramo.empty` (ou diferenciar a mensagem de `do_ramo.empty` quando `sem_dado > 0`).
 
-### 2.2. Conflito de modelo mental entre o filtro global do topo e os filtros da aba "Cidades" (Severidade: Média)
-- **Onde:** [src/app/main.py](../src/app/main.py#L330-L347) (`escolher_recorte`) vs. [L403-L418](../src/app/main.py#L403-L418) (`aba_cidades`).
-- **Problema de UX:** O comentário e o README afirmam que *"Ramo e recorte ficam acima das abas e valem para a tela inteira"*. Porém:
-  1. Se o diretor seleciona `Onde procurar: Estado -> MG` no topo e depois clica na aba **`Cidades`**, a aba abre mostrando **"Todas" as regiões e "Todos" os estados (5.571 cidades)**, ignorando o recorte `MG` ativo logo acima na mesma tela e apresentando **outros dois seletores repetidos** de `Região` e `Estado` alguns pixels abaixo.
-  2. Na aba **`Cenário`**, os seletores `Ramo de negócio` e `Onde procurar` continuam visíveis no topo, mas mudar `Onde procurar` para um estado não altera nada nos gráficos macroeconômicos (que são nacionais), embora recarregue a página.
-  3. No final da aba **`Cidades`**, o gráfico de barras horizontais (*"Onde estão as cidades com PIB per capita acima da média do próprio estado"*, `L466-L475`) usa sempre `municipios` (Brasil inteiro) mesmo quando o usuário filtrou uma Região ou UF logo acima, sem indicar no título que o gráfico é nacional.
-- **Sugestão:**
-  - Na aba **`Cidades`**, ou inicializar/sincronizar o recorte com o filtro do topo, ou deixar explícito no subtítulo da aba que se trata da **base nacional completa (5.571 municípios, sem filtro de porte mínimo do ramo)** — diferenciando-a das cidades elegíveis do topo.
-  - Rotular o gráfico final como Panorama Nacional (*"...por região do Brasil"*).
+2. **Badge longo do IPCA no celular muito estreito (`<= 420px`) (`src/app/main.py`, linhas 62 e 111–114):**
+   - Para acomodar `"acima de 4,5% · ▲ subindo em 3 meses"` em desktop sem quebrar linha, foi adicionado `.kpi .delta { white-space: nowrap; }` (`L62`).
+   - *Impacto:* Em desktop ficou excelente (visível em `app-recomendacao.png`). Em celulares estreitos (`360px–390px`), os três `.kpi` dividem a mesma linha (`flex: 1 1 30%`, ~`105px` cada), e o badge com 36 caracteres + `white-space: nowrap` (~`195px` em `11px`) força o KPI central a alargar além de `30%`, fazendo o 3º KPI (`Dólar`) quebrar sozinho para uma segunda linha.
+   - *Ajuste simples (opcional):* Dentro de `@media (max-width: 640px)`, adicionar `.kpi .delta { white-space: normal; }` (ou empilhar `.kpi { flex: 1 1 100%; }` / `1 1 45%` no mobile).
 
-### 2.3. Gráfico de barras da aba "Cidades" ficou sem o cartão branco arredondado e quebra os 3 gráficos do "Cenário" em telas intermediárias (Severidade: Média)
-- **Onde:**
-  - Gráfico de barras em [src/app/main.py](../src/app/main.py#L469-L475).
-  - Colunas do Cenário em [src/app/main.py](../src/app/main.py#L483-L490).
-- **Problema 1 (Inconsistência visual na Aba 3):** Enquanto as tabelas da Aba 2 e os 3 gráficos da Aba 4 ganharam `st.container(border=True, key="bloco_...")` com `border-radius: 14px` e `paper_bgcolor="rgba(0,0,0,0)"`, o gráfico de barras no rodapé da Aba 3 (`aba_cidades`) continuou com `paper_bgcolor="#ffffff"` direto sobre `#f4f6f9`, sem container arredondado e sem borda `#e3e7ee`.
-- **Problema 2 (Responsividade em notebooks/tablets de `768px` a `1100px`):** Na Aba 4 (`aba_cenario`), `st.columns(3)` mantém 3 colunas lado a lado até o breakpoint nativo do Streamlit (~`640px`). Entre `650px` e `1050px` (tablets e janelas divididas), cada coluna fica com ~`200px–280px` de largura: os títulos (`"Inflação em 12 meses (IPCA, %)"`) e os 6 ticks `01/2022` do eixo X ficam apertados ou inclinados.
-- **Sugestão:**
-  - Envolver o gráfico de barras da Aba 3 em `with st.container(border=True, key="bloco_regioes"):` com `paper_bgcolor="rgba(0,0,0,0)"` e `plot_bgcolor="rgba(0,0,0,0)"`, igualando o padrão visual das outras abas.
-  - Adicionar no CSS uma media query para `@media (max-width: 1024px)` empilhando as colunas de gráficos ou reduzir `nticks=4` nos gráficos de 3 colunas para nunca encavalar datas em telas médias.
-
-### 2.4. Alinhamento da pílula `.escopo` no celular (`<= 640px`) (Severidade: Baixa)
-- **Onde:** [src/app/main.py](../src/app/main.py#L94) (`.escopo { margin-top: 28px; }`).
-- **Problema:** Em desktop, `margin-top: 28px` é perfeito porque compensa a altura do rótulo (`label`) dos dois `st.selectbox` vizinhos. Porém, em mobile (`<= 640px`), o Streamlit empilha as 3 colunas verticalmente: a pílula `.escopo` fica com um buraco vazio de `28px` acima dela entre o seletor `"Onde procurar"` e o card `"Momento de atenção"`.
-- **Sugestão:** Dentro de `@media (max-width: 640px)`, adicionar `.escopo { margin-top: 4px; }`.
-
-### 2.5. Sobrecarga horizontal na tabela de 13 colunas da aba "Cidades" e locale de decimais (Severidade: Baixa)
-- **Onde:** [src/app/main.py](../src/app/main.py#L441-L457).
-- **Problema:**
-  - A tabela passou de 10 para **13 colunas**, incluindo duas colunas inteiras repetitivas (`Ano da população` = `2026` em todas as linhas; `Ano do PIB` = `2023` em todas as linhas). Em telas de notebook (`1280px–1366px`), essas duas colunas extras empurram `Renda por pessoa` e `Renda real 2010-2022` para fora da área visível, exigindo rolagem horizontal. Como a verificação da Gold já garante um único ano de referência nacional para população e PIB, informar o ano diretamente no cabeçalho da coluna (ex.: `População (2026)` e `PIB 2023 (R$ mil)`) economiza duas colunas inteiras e elimina scroll horizontal desnecessário, mantendo o dado explícito!
-  - Nas taxas percentuais (`crescimento_estrutural_aa`, `crescimento_recente_aa`, `renda_variacao_real_pct`), o uso de `format="localized"` faz com que `1.20` vire `1,2` (sem casas fixas quando termina em zero) e depende do idioma do navegador do avaliador (em navegador configurado em inglês, exibe `273,952` e `1.25`).
-
-### 2.6. Pequenos refinamentos de Microcopy (Severidade: Baixa)
-1. **Pluralização e clareza em recortes pequenos (`L353` e `L363`):**
-   - Evitar `"1 cidade(s) ... atingem"` (ex.: *Academias* no *AC*). Trocar por singular/plural natural: `"Apenas 1 cidade desse recorte atinge..."` vs `"Só X cidades desse recorte atingem..."`.
-2. **Transparência nos detalhes metodológicos (`L257` e `L461`):**
-   - No badge do IPCA (`"acima de 4,5% · ▲ subindo"`), não fica explícito ao leitor que `"▲ subindo"` compara o IPCA 12m atual contra **3 meses atrás** (`iloc[-4]`). Vale mencionar na linha `.gatilhos` ou como `title`/tooltip HTML na tag `.delta`.
-   - Na nota de rodapé da aba `Cidades` (`L461`), trocar *"usa a média entre o ano anterior e o seguinte"* por *"usa a média geométrica entre o Censo 2022 e a estimativa de 2024"*, alinhando 100% com o `spec.md` e o `README.md`.
-3. **Texto de `README.md` (`L5`, `L47`, `L73`):**
-   - O cabeçalho do app e o `prd.md` já foram atualizados para **"até cinco cidades"**, mas o `README.md` ainda afirma **"recebe 5 cidades recomendadas"** (`L5`, `L47`, `L73`).
+3. **Singular/plural na legenda interna da tabela de `Cidades` (`src/app/main.py`, linha 460):**
+   - Enquanto as linhas `358`, `368`, `371` e `481` ganharam tratamento natural de singular/plural, a linha `460` ainda manteve `f"{numero(len(dados))} cidade(s). Clique no título de uma coluna para ordenar."` quando a busca retorna 1 único município. Detalhe puramente cosmético.
 
 ---
 
-## 3. Resumo de Prioridades para o Fechamento Visual
+## 3. Conclusão
 
-| Prioridade | Ação recomendada | Onde |
-| :--- | :--- | :--- |
-| **P0 (Bloqueante)** | Refazer o screenshot `docs/img/app-recomendacao.png` (atualmente 100% branco) e conferir renderização no `README.md`. | `docs/img/app-recomendacao.png` |
-| **P1 (Polimento UI)** | Envolver o gráfico de barras da aba `Cidades` em `st.container(border=True, key="bloco_regioes")` transparente, ajustar `.escopo { margin-top: 4px; }` no mobile e usar `nticks=4` nos 3 gráficos lado a lado da aba `Cenário`. | `src/app/main.py` |
-| **P2 (Clareza UX)** | Incorporar os anos nos títulos das colunas (`População (2026)`, `PIB 2023 (R$ mil)`) reduzindo de 13 para 11 colunas na aba `Cidades`, esclarecer que a aba `Cidades` consulta toda a base nacional (5.571 municípios) e rotular o gráfico de barras como panorama Brasil. | `src/app/main.py` |
-| **P3 (Texto fino)** | Ajustar concordância de `"1 cidade"`, explicitar janela de 3 meses na seta do IPCA, citar `"média geométrica"` na nota do PIB per capita e alinhar `"até cinco cidades"` no `README.md`. | `src/app/main.py` e `README.md` |
+Do ponto de vista de **UI/UX, hierarquia visual, navegação e aderência ao objetivo de negócio**, o dashboard está **pronto para entrega e apresentação executiva**:
+- Responde em menos de 30 segundos **onde expandir**, **por quê**, **quais os riscos/outliers** e **se o momento macro favorece**.
+- Mantém unidade visual (tipografia, paleta marinho/azul/âmbar, cartões brancos sobre `#f4f6f9`, datas e números em padrão brasileiro) em todas as 4 abas.
+- As duas capturas do `README.md` (`app-recomendacao.png` e `app-cenario.png`) agora refletem fielmente a versão atualizada do produto.

@@ -182,3 +182,14 @@ A IA tratou os pontos das duas reavaliações. Na bronze, a validação passou a
 A revisão achou um erro da própria IA: o print de recomendação do README tinha sido salvo em branco, porque a IA copiou a captura sem abrir a imagem. A IA refez o print e passou a abrir cada imagem antes de copiar.
 
 Os dois casos de validação que a revisão reproduziu (um devolvia nulo, o outro era aceito) estavam errados na versão da IA e foram corrigidos com teste.
+
+## 15. Terceira rodada de revisões
+
+### Prompt
+> Terceira rodada: [...] Bronze: reproduzi um caso específico em que uma série válida mascara outra incompleta [...] Dashboard: falta identificar nominalmente os municípios excluídos
+
+### O que a IA entregou
+A validação da bronze passou a conferir cada série e cada classe pedida, em vez do conjunto da resposta. A tela passou a listar pelo nome as cidades com porte mínimo que ficam fora por falta de dado, como o PRD previa.
+
+### O que foi ajustado
+A IA tinha corrigido a validação duas vezes e nas duas deixou um caso passar, que a revisão reproduziu. Desta vez, antes de apertar a regra, conferiu nas 72.408 séries já gravadas que a regra mais rígida não recusaria nenhum lote existente.

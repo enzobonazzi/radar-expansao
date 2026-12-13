@@ -1,5 +1,7 @@
 # Radar de Expansão | Segunda revisão
 
+> [Terceira revisão de 5d7fb31](terceira-revisao.md) com o reteste das correções. O texto abaixo registra a situação anterior.
+
 13/12/2026 · De `4c2b24d` a `b0f407f` · [Parecer inicial](avaliacao.md) · [Revisão de UX](revisao-ui-ux.md)
 
 **O dashboard passou nos testes funcionais locais. A entrega ainda precisa de duas evidências visuais.** O print de recomendação do README está branco e falta o print do n8n. O pitch agora está versionado e os 18 lugares do seu quadro de ranking conferem com o banco. A proteção contra cargas incompletas melhorou, mas ainda aceita séries sem dados.
