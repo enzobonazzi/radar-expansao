@@ -108,7 +108,7 @@ streamlit run src/app/app.py
    ```toml
    DATABASE_URL = "postgresql://postgres.SEU_PROJETO:SUA_SENHA@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require"
    ```
-4. **Link do App Publicado:** *(adicione aqui o link público após publicar no Streamlit Cloud)*
+4. **Link do App Publicado:** [https://radar-expansao-6vxdveu6xmsdve8giy4w9e.streamlit.app/](https://radar-expansao-6vxdveu6xmsdve8giy4w9e.streamlit.app/)
 
 ## 5. Como eu usei IA neste projeto
 
