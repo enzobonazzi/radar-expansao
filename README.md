@@ -56,7 +56,8 @@ radar-expansao/
 │   ├── transformacao/                    # Bronze -> Silver -> Gold
 │   ├── run_pipeline.py                   # CLI principal do pipeline
 │   └── app/app.py                        # Dashboard executivo Streamlit
-├── n8n/radar_expansao_workflow.json      # Workflow semanal exportável
+├── n8n/radar_expansao_workflow.json      # Workflow semanal exportável (n8n Cloud)
+├── docs/Radar_de_Expansao_PetViva.pptx   # Apresentação executiva (6 slides)
 ├── tests/test_pipeline.py                # Testes unitários das regras de negócio
 ├── requirements.txt
 ├── .env.example
@@ -109,7 +110,7 @@ streamlit run src/app/app.py
    DATABASE_URL = "postgresql://postgres.SEU_PROJETO:SUA_SENHA@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require"
    ```
 4. **Link do App Publicado:** [https://radar-expansao-6vxdveu6xmsdve8giy4w9e.streamlit.app/](https://radar-expansao-6vxdveu6xmsdve8giy4w9e.streamlit.app/)
-5. **Apresentação Executiva (6 slides):** [Radar de Expansão — PetViva (Google Slides)](https://docs.google.com/presentation/d/1UJBRITiZ-LoZZMOrokHA5rxKydx48e5dgRNR4_orBlo/edit)
+5. **Apresentação Executiva (6 slides):** [docs/Radar_de_Expansao_PetViva.pptx](docs/Radar_de_Expansao_PetViva.pptx) e [Google Slides](https://docs.google.com/presentation/d/1UJBRITiZ-LoZZMOrokHA5rxKydx48e5dgRNR4_orBlo/edit)
 
 ## 5. Como eu usei IA neste projeto
 
