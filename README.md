@@ -109,6 +109,7 @@ streamlit run src/app/app.py
    DATABASE_URL = "postgresql://postgres.SEU_PROJETO:SUA_SENHA@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require"
    ```
 4. **Link do App Publicado:** [https://radar-expansao-6vxdveu6xmsdve8giy4w9e.streamlit.app/](https://radar-expansao-6vxdveu6xmsdve8giy4w9e.streamlit.app/)
+5. **Apresentação Executiva (6 slides):** [Radar de Expansão — PetViva (Google Slides)](https://docs.google.com/presentation/d/1UJBRITiZ-LoZZMOrokHA5rxKydx48e5dgRNR4_orBlo/edit)
 
 ## 5. Como eu usei IA neste projeto
 
