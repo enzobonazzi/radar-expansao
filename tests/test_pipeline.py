@@ -57,8 +57,9 @@ def test_flatten_ibge_agregado_extracts_series() -> None:
 
 
 def test_split_date_windows_respects_max_days() -> None:
+    # 2024 é ano bissexto (366 dias), portanto 2022..2024 = 1096 dias -> 4 janelas de até 365 dias
     windows = split_date_windows(date(2022, 1, 1), date(2024, 12, 31), max_days=365)
-    assert len(windows) == 3
+    assert len(windows) == 4
     assert windows[0][0] == date(2022, 1, 1)
     assert windows[-1][1] == date(2024, 12, 31)
     for start, end in windows:

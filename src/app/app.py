@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 import os
+import sys
 from datetime import date
+from pathlib import Path
+
+ROOT_DIR = str(Path(__file__).resolve().parents[2])
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
 
 import pandas as pd
 import plotly.express as px
