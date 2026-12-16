@@ -15,6 +15,7 @@ from src.config import (
     IBGE_PIB_AGREGADO,
     IBGE_POPULACAO_AGREGADO,
 )
+from src.db import execute_bulk_values
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,6 @@ def parse_numeric_value(raw: Any) -> float | None:
     if cleaned in MISSING_TOKENS:
         return None
 
-    # Trata padrão brasileiro com vírgula decimal
     if "," in cleaned and "." in cleaned:
         cleaned = cleaned.replace(".", "").replace(",", ".")
     elif "," in cleaned:
@@ -155,48 +155,48 @@ def _upsert_dimensoes_geograficas(engine: Engine) -> dict[str, int]:
         )
 
     with engine.begin() as conn:
-        conn.execute(
-            text(
-                """
-                INSERT INTO silver.dim_regiao (regiao_id, sigla, nome, bronze_id, atualizado_em)
-                VALUES (:regiao_id, :sigla, :nome, :bronze_id, NOW())
-                ON CONFLICT (regiao_id) DO UPDATE SET
-                    sigla = EXCLUDED.sigla,
-                    nome = EXCLUDED.nome,
-                    bronze_id = EXCLUDED.bronze_id,
-                    atualizado_em = NOW()
-                """
-            ),
+        execute_bulk_values(
+            conn,
+            """
+            INSERT INTO silver.dim_regiao (regiao_id, sigla, nome, bronze_id)
+            VALUES %s
+            ON CONFLICT (regiao_id) DO UPDATE SET
+                sigla = EXCLUDED.sigla,
+                nome = EXCLUDED.nome,
+                bronze_id = EXCLUDED.bronze_id,
+                atualizado_em = NOW()
+            """,
+            ["regiao_id", "sigla", "nome", "bronze_id"],
             regioes_rows,
         )
-        conn.execute(
-            text(
-                """
-                INSERT INTO silver.dim_estado (estado_id, sigla, nome, regiao_id, bronze_id, atualizado_em)
-                VALUES (:estado_id, :sigla, :nome, :regiao_id, :bronze_id, NOW())
-                ON CONFLICT (estado_id) DO UPDATE SET
-                    sigla = EXCLUDED.sigla,
-                    nome = EXCLUDED.nome,
-                    regiao_id = EXCLUDED.regiao_id,
-                    bronze_id = EXCLUDED.bronze_id,
-                    atualizado_em = NOW()
-                """
-            ),
+        execute_bulk_values(
+            conn,
+            """
+            INSERT INTO silver.dim_estado (estado_id, sigla, nome, regiao_id, bronze_id)
+            VALUES %s
+            ON CONFLICT (estado_id) DO UPDATE SET
+                sigla = EXCLUDED.sigla,
+                nome = EXCLUDED.nome,
+                regiao_id = EXCLUDED.regiao_id,
+                bronze_id = EXCLUDED.bronze_id,
+                atualizado_em = NOW()
+            """,
+            ["estado_id", "sigla", "nome", "regiao_id", "bronze_id"],
             estados_rows,
         )
-        conn.execute(
-            text(
-                """
-                INSERT INTO silver.dim_municipio (municipio_id, nome, estado_id, regiao_id, bronze_id, atualizado_em)
-                VALUES (:municipio_id, :nome, :estado_id, :regiao_id, :bronze_id, NOW())
-                ON CONFLICT (municipio_id) DO UPDATE SET
-                    nome = EXCLUDED.nome,
-                    estado_id = EXCLUDED.estado_id,
-                    regiao_id = EXCLUDED.regiao_id,
-                    bronze_id = EXCLUDED.bronze_id,
-                    atualizado_em = NOW()
-                """
-            ),
+        execute_bulk_values(
+            conn,
+            """
+            INSERT INTO silver.dim_municipio (municipio_id, nome, estado_id, regiao_id, bronze_id)
+            VALUES %s
+            ON CONFLICT (municipio_id) DO UPDATE SET
+                nome = EXCLUDED.nome,
+                estado_id = EXCLUDED.estado_id,
+                regiao_id = EXCLUDED.regiao_id,
+                bronze_id = EXCLUDED.bronze_id,
+                atualizado_em = NOW()
+            """,
+            ["municipio_id", "nome", "estado_id", "regiao_id", "bronze_id"],
             municipios_rows,
         )
 
@@ -258,14 +258,11 @@ def _upsert_fato_municipais(engine: Engine) -> int:
             }
         )
 
-    upsert_stmt = text(
-        """
+    upsert_sql = """
         INSERT INTO silver.fato_indicadores_municipais
             (municipio_id, ano, populacao, pib_mil_reais, pib_reais,
-             bronze_pop_id, bronze_pib_id, atualizado_em)
-        VALUES
-            (:municipio_id, :ano, :populacao, :pib_mil_reais, :pib_reais,
-             :bronze_pop_id, :bronze_pib_id, NOW())
+             bronze_pop_id, bronze_pib_id)
+        VALUES %s
         ON CONFLICT (municipio_id, ano) DO UPDATE SET
             populacao = COALESCE(EXCLUDED.populacao, silver.fato_indicadores_municipais.populacao),
             pib_mil_reais = COALESCE(EXCLUDED.pib_mil_reais, silver.fato_indicadores_municipais.pib_mil_reais),
@@ -273,13 +270,18 @@ def _upsert_fato_municipais(engine: Engine) -> int:
             bronze_pop_id = COALESCE(EXCLUDED.bronze_pop_id, silver.fato_indicadores_municipais.bronze_pop_id),
             bronze_pib_id = COALESCE(EXCLUDED.bronze_pib_id, silver.fato_indicadores_municipais.bronze_pib_id),
             atualizado_em = NOW()
-        """
-    )
-
-    chunk_size = 2000
+    """
+    cols = [
+        "municipio_id",
+        "ano",
+        "populacao",
+        "pib_mil_reais",
+        "pib_reais",
+        "bronze_pop_id",
+        "bronze_pib_id",
+    ]
     with engine.begin() as conn:
-        for i in range(0, len(records), chunk_size):
-            conn.execute(upsert_stmt, records[i : i + chunk_size])
+        execute_bulk_values(conn, upsert_sql, cols, records, page_size=2000)
 
     return len(records)
 
@@ -287,7 +289,6 @@ def _upsert_fato_municipais(engine: Engine) -> int:
 def _upsert_calendario_e_fato_macro(engine: Engine) -> tuple[int, int]:
     macro_map: dict[tuple[date, str], dict[str, Any]] = {}
 
-    # 1. Séries do BCB (Selic e Dólar)
     with engine.connect() as conn:
         bcb_rows = conn.execute(
             text(
@@ -320,7 +321,6 @@ def _upsert_calendario_e_fato_macro(engine: Engine) -> tuple[int, int]:
                 "bronze_id": int(bronze_id),
             }
 
-    # 2. IPCA mensal do IBGE (agregado 7060)
     with engine.connect() as conn:
         ipca_rows = conn.execute(
             text(
@@ -368,29 +368,28 @@ def _upsert_calendario_e_fato_macro(engine: Engine) -> tuple[int, int]:
     macro_rows = list(macro_map.values())
 
     with engine.begin() as conn:
-        conn.execute(
-            text(
-                """
-                INSERT INTO silver.dim_calendario (data, ano, mes, trimestre, ano_mes, nome_mes)
-                VALUES (:data, :ano, :mes, :trimestre, :ano_mes, :nome_mes)
-                ON CONFLICT (data) DO NOTHING
-                """
-            ),
+        execute_bulk_values(
+            conn,
+            """
+            INSERT INTO silver.dim_calendario (data, ano, mes, trimestre, ano_mes, nome_mes)
+            VALUES %s
+            ON CONFLICT (data) DO NOTHING
+            """,
+            ["data", "ano", "mes", "trimestre", "ano_mes", "nome_mes"],
             cal_rows,
         )
-        conn.execute(
-            text(
-                """
-                INSERT INTO silver.fato_indicadores_macro
-                    (data, indicador, valor, granularidade, fonte, bronze_id, atualizado_em)
-                VALUES
-                    (:data, :indicador, :valor, :granularidade, :fonte, :bronze_id, NOW())
-                ON CONFLICT (data, indicador) DO UPDATE SET
-                    valor = EXCLUDED.valor,
-                    bronze_id = EXCLUDED.bronze_id,
-                    atualizado_em = NOW()
-                """
-            ),
+        execute_bulk_values(
+            conn,
+            """
+            INSERT INTO silver.fato_indicadores_macro
+                (data, indicador, valor, granularidade, fonte, bronze_id)
+            VALUES %s
+            ON CONFLICT (data, indicador) DO UPDATE SET
+                valor = EXCLUDED.valor,
+                bronze_id = EXCLUDED.bronze_id,
+                atualizado_em = NOW()
+            """,
+            ["data", "indicador", "valor", "granularidade", "fonte", "bronze_id"],
             macro_rows,
         )
 

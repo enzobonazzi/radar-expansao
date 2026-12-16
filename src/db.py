@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
+from typing import Any
 
+from psycopg2.extras import execute_values
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 
 from src.config import PROJECT_ROOT, get_settings
 
@@ -36,6 +37,22 @@ def get_engine(database_url: str | None = None) -> Engine:
         pool_size=5,
         max_overflow=10,
     )
+
+
+def execute_bulk_values(
+    conn: Connection,
+    sql_template: str,
+    columns: list[str],
+    records: list[dict[str, Any]],
+    page_size: int = 1000,
+) -> None:
+    """Executa INSERT/UPSERT em lote multi-linha via psycopg2.extras.execute_values."""
+    if not records:
+        return
+    rows = [tuple(rec[c] for c in columns) for rec in records]
+    raw_conn = conn.connection.dbapi_connection
+    with raw_conn.cursor() as cur:
+        execute_values(cur, sql_template, rows, page_size=page_size)
 
 
 def init_database(engine: Engine) -> None:

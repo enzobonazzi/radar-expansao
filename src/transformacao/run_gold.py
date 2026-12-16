@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from src.config import PESOS_RANKING
+from src.db import execute_bulk_values
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +86,6 @@ def compute_indicadores_municipio(
     pop_df = df_fato.dropna(subset=["populacao"]).sort_values(["municipio_id", "ano"])
     pib_df = df_fato.dropna(subset=["pib_reais"]).sort_values(["municipio_id", "ano"])
 
-    # População mais recente e mais antiga na janela
     pop_latest = (
         pop_df.groupby("municipio_id", as_index=False)
         .last()[["municipio_id", "ano", "populacao"]]
@@ -97,14 +97,12 @@ def compute_indicadores_municipio(
         .rename(columns={"ano": "ano_populacao_anterior", "populacao": "populacao_anterior"})
     )
 
-    # PIB mais recente disponível
     pib_latest = (
         pib_df.groupby("municipio_id", as_index=False)
         .last()[["municipio_id", "ano", "pib_mil_reais", "pib_reais"]]
         .rename(columns={"ano": "ano_pib_ref"})
     )
 
-    # Alinhamento temporal: população do mesmo ano do PIB (ou ano mais próximo)
     pib_with_pop = pib_latest.merge(
         pop_df[["municipio_id", "ano", "populacao"]].rename(
             columns={"ano": "ano_pib_ref", "populacao": "populacao_ano_pib"}
@@ -119,10 +117,8 @@ def compute_indicadores_municipio(
         .merge(pib_with_pop, on="municipio_id", how="left")
     )
 
-    # Fallback para população_ano_pib quando o IBGE não tiver estimativa no exato ano do PIB
     out["populacao_ano_pib"] = out["populacao_ano_pib"].fillna(out["populacao_atual"])
 
-    # Crescimento populacional (%)
     valid_growth = (
         out["populacao_atual"].notna()
         & out["populacao_anterior"].notna()
@@ -136,7 +132,6 @@ def compute_indicadores_municipio(
     )
     out["crescimento_pop_pct"] = out["crescimento_pop_pct"].round(2)
 
-    # PIB per capita (R$)
     valid_pc = (
         out["pib_reais"].notna()
         & out["populacao_ano_pib"].notna()
@@ -149,7 +144,6 @@ def compute_indicadores_municipio(
     )
     out["pib_per_capita"] = out["pib_per_capita"].round(2)
 
-    # Média estadual do PIB per capita e flag acima da média
     uf_mean = out.groupby("estado_sigla")["pib_per_capita"].transform("mean").round(2)
     out["pib_per_capita_media_uf"] = uf_mean
     out["acima_media_pib_uf"] = np.where(
@@ -250,7 +244,6 @@ def compute_contexto_macro(df_macro: pd.DataFrame) -> pd.DataFrame:
     monthly = pd.concat([selic, dolar, ipca], axis=1).sort_index().reset_index()
     monthly["data_ref"] = pd.to_datetime(monthly["ano_mes"] + "-01").dt.date
 
-    # Variações de 12 meses
     monthly["selic_var_12m_pp"] = (
         monthly["selic_fim_mes_pct"] - monthly["selic_fim_mes_pct"].shift(12)
     ).round(4)
@@ -258,7 +251,6 @@ def compute_contexto_macro(df_macro: pd.DataFrame) -> pd.DataFrame:
         ((monthly["dolar_fim_mes_brl"] / monthly["dolar_fim_mes_brl"].shift(12)) - 1.0) * 100.0
     ).round(2)
 
-    # IPCA acumulado 12m por juros compostos: prod(1 + r/100) - 1
     ipca_factor = 1.0 + (monthly["ipca_mensal_pct"] / 100.0)
     monthly["ipca_acumulado_12m_pct"] = (
         (
@@ -287,15 +279,23 @@ def compute_contexto_macro(df_macro: pd.DataFrame) -> pd.DataFrame:
     return monthly
 
 
-def _to_python_records(df: pd.DataFrame) -> list[dict[str, Any]]:
-    """Converte NaN/NaT de um DataFrame para None nativo do Python para inserção SQL."""
-    records = df.where(pd.notna(df), None).to_dict(orient="records")
+def _to_python_records(
+    df: pd.DataFrame,
+    int_cols: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Converte NaN/NaT de um DataFrame para None nativo e garante tipos inteiros limpos."""
+    int_cols = int_cols or set()
+    records = df.to_dict(orient="records")
     for rec in records:
         for k, v in rec.items():
-            if isinstance(v, (np.integer,)):
+            if v is None or pd.isna(v):
+                rec[k] = None
+            elif k in int_cols:
+                rec[k] = int(round(float(v)))
+            elif isinstance(v, (np.integer,)):
                 rec[k] = int(v)
-            elif isinstance(v, (np.floating,)):
-                rec[k] = None if np.isnan(v) else float(v)
+            elif isinstance(v, (np.floating, float)):
+                rec[k] = float(v)
             elif isinstance(v, (np.bool_,)):
                 rec[k] = bool(v)
     return records
@@ -340,72 +340,73 @@ def run_gold_transformation(engine: Engine) -> dict[str, int]:
 
     with engine.begin() as conn:
         if not df_ind.empty:
+            ind_cols = [
+                "municipio_id", "municipio_nome", "estado_sigla", "estado_nome", "regiao_nome",
+                "ano_populacao_ref", "populacao_atual", "ano_populacao_anterior",
+                "populacao_anterior", "crescimento_pop_pct", "ano_pib_ref",
+                "pib_mil_reais", "pib_reais", "populacao_ano_pib", "pib_per_capita",
+                "pib_per_capita_media_uf", "acima_media_pib_uf", "porte_municipio",
+            ]
             conn.execute(text("TRUNCATE TABLE gold.indicadores_municipio"))
-            conn.execute(
-                text(
-                    """
-                    INSERT INTO gold.indicadores_municipio (
-                        municipio_id, municipio_nome, estado_sigla, estado_nome, regiao_nome,
-                        ano_populacao_ref, populacao_atual, ano_populacao_anterior,
-                        populacao_anterior, crescimento_pop_pct, ano_pib_ref,
-                        pib_mil_reais, pib_reais, populacao_ano_pib, pib_per_capita,
-                        pib_per_capita_media_uf, acima_media_pib_uf, porte_municipio, atualizado_em
-                    ) VALUES (
-                        :municipio_id, :municipio_nome, :estado_sigla, :estado_nome, :regiao_nome,
-                        :ano_populacao_ref, :populacao_atual, :ano_populacao_anterior,
-                        :populacao_anterior, :crescimento_pop_pct, :ano_pib_ref,
-                        :pib_mil_reais, :pib_reais, :populacao_ano_pib, :pib_per_capita,
-                        :pib_per_capita_media_uf, :acima_media_pib_uf, :porte_municipio, NOW()
-                    )
-                    """
+            execute_bulk_values(
+                conn,
+                f"INSERT INTO gold.indicadores_municipio ({', '.join(ind_cols)}) VALUES %s",
+                ind_cols,
+                _to_python_records(
+                    df_ind,
+                    int_cols={
+                        "municipio_id",
+                        "ano_populacao_ref",
+                        "populacao_atual",
+                        "ano_populacao_anterior",
+                        "populacao_anterior",
+                        "ano_pib_ref",
+                        "populacao_ano_pib",
+                    },
                 ),
-                _to_python_records(df_ind),
+                page_size=2000,
             )
 
         if not df_rank.empty:
+            rank_cols = [
+                "municipio_id", "ranking_nacional", "ranking_estadual", "municipio_nome",
+                "estado_sigla", "estado_nome", "regiao_nome", "porte_municipio",
+                "populacao_atual", "crescimento_pop_pct", "pib_reais", "pib_per_capita",
+                "acima_media_pib_uf", "nota_pib_per_capita", "nota_populacao",
+                "nota_crescimento_pop", "nota_pib_total", "nota_final",
+                "tier_prioridade",
+            ]
             conn.execute(text("TRUNCATE TABLE gold.ranking_expansao"))
-            conn.execute(
-                text(
-                    """
-                    INSERT INTO gold.ranking_expansao (
-                        municipio_id, ranking_nacional, ranking_estadual, municipio_nome,
-                        estado_sigla, estado_nome, regiao_nome, porte_municipio,
-                        populacao_atual, crescimento_pop_pct, pib_reais, pib_per_capita,
-                        acima_media_pib_uf, nota_pib_per_capita, nota_populacao,
-                        nota_crescimento_pop, nota_pib_total, nota_final,
-                        tier_prioridade, atualizado_em
-                    ) VALUES (
-                        :municipio_id, :ranking_nacional, :ranking_estadual, :municipio_nome,
-                        :estado_sigla, :estado_nome, :regiao_nome, :porte_municipio,
-                        :populacao_atual, :crescimento_pop_pct, :pib_reais, :pib_per_capita,
-                        :acima_media_pib_uf, :nota_pib_per_capita, :nota_populacao,
-                        :nota_crescimento_pop, :nota_pib_total, :nota_final,
-                        :tier_prioridade, NOW()
-                    )
-                    """
+            execute_bulk_values(
+                conn,
+                f"INSERT INTO gold.ranking_expansao ({', '.join(rank_cols)}) VALUES %s",
+                rank_cols,
+                _to_python_records(
+                    df_rank,
+                    int_cols={
+                        "municipio_id",
+                        "ranking_nacional",
+                        "ranking_estadual",
+                        "populacao_atual",
+                    },
                 ),
-                _to_python_records(df_rank),
+                page_size=2000,
             )
 
         if not df_macro.empty:
+            macro_cols = [
+                "ano_mes", "data_ref", "selic_media_pct", "selic_fim_mes_pct",
+                "selic_var_12m_pp", "dolar_medio_brl", "dolar_fim_mes_brl",
+                "dolar_var_12m_pct", "ipca_mensal_pct", "ipca_acumulado_12m_pct",
+                "semaforo_expansao", "resumo_momento",
+            ]
             conn.execute(text("TRUNCATE TABLE gold.contexto_macro"))
-            conn.execute(
-                text(
-                    """
-                    INSERT INTO gold.contexto_macro (
-                        ano_mes, data_ref, selic_media_pct, selic_fim_mes_pct,
-                        selic_var_12m_pp, dolar_medio_brl, dolar_fim_mes_brl,
-                        dolar_var_12m_pct, ipca_mensal_pct, ipca_acumulado_12m_pct,
-                        semaforo_expansao, resumo_momento, atualizado_em
-                    ) VALUES (
-                        :ano_mes, :data_ref, :selic_media_pct, :selic_fim_mes_pct,
-                        :selic_var_12m_pp, :dolar_medio_brl, :dolar_fim_mes_brl,
-                        :dolar_var_12m_pct, :ipca_mensal_pct, :ipca_acumulado_12m_pct,
-                        :semaforo_expansao, :resumo_momento, NOW()
-                    )
-                    """
-                ),
+            execute_bulk_values(
+                conn,
+                f"INSERT INTO gold.contexto_macro ({', '.join(macro_cols)}) VALUES %s",
+                macro_cols,
                 _to_python_records(df_macro),
+                page_size=1000,
             )
 
     stats = {
