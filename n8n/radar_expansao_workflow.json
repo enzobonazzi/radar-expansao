@@ -1,5 +1,5 @@
 {
-  "name": "Radar de Expansao PetViva - Atualizacao Semanal",
+  "name": "Radar de Expansao PetViva - Atualizacao Semanal (Supabase)",
   "nodes": [
     {
       "parameters": {
@@ -17,11 +17,11 @@
         }
       },
       "id": "node-schedule",
-      "name": "Agendamento Semanal (Segunda 06h)",
+      "name": "1. Agendamento Semanal (Segunda 06h)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        200,
+        180,
         300
       ]
     },
@@ -32,11 +32,11 @@
         "options": {}
       },
       "id": "node-pg-check",
-      "name": "Supabase - Consultar Ultimos Periodos",
+      "name": "2. Supabase - Consultar Ultimos Periodos",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        440,
+        420,
         300
       ],
       "credentials": {
@@ -54,7 +54,7 @@
         }
       },
       "id": "node-ibge-pop",
-      "name": "IBGE - Checar Ultimo Ano Populacao",
+      "name": "3a. IBGE - Checar Ultimo Ano Populacao",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -64,13 +64,13 @@
     },
     {
       "parameters": {
-        "url": "={{ 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/1?formato=json' }}",
+        "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/1?formato=json",
         "options": {
           "timeout": 20000
         }
       },
       "id": "node-bcb-selic",
-      "name": "BCB - Checar Ultima Data Selic",
+      "name": "3b. BCB - Checar Ultima Selic",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -80,10 +80,10 @@
     },
     {
       "parameters": {
-        "jsCode": "const db = $('Supabase - Consultar Ultimos Periodos').first().json;\nconst ibgeList = $('IBGE - Checar Ultimo Ano Populacao').all().map(i => i.json);\nconst bcbLast = $('BCB - Checar Ultima Data Selic').first().json;\n\nconst maxIbgePop = ibgeList.length\n  ? Math.max(...ibgeList.map(p => parseInt(p.id, 10)).filter(n => !Number.isNaN(n)))\n  : 0;\n\nlet bcbIso = '1900-01-01';\nif (bcbLast && bcbLast.data) {\n  const [dd, mm, yyyy] = String(bcbLast.data).split('/');\n  bcbIso = `${yyyy}-${mm}-${dd}`;\n}\n\nconst dbPop = parseInt(db.ultimo_ano_pop || '0', 10);\nconst dbSelic = String(db.ultima_data_selic || '1900-01-01');\n\nconst hasNewIbge = maxIbgePop > dbPop;\nconst hasNewBcb = bcbIso > dbSelic;\n\nreturn [{\n  json: {\n    has_new_data: hasNewIbge || hasNewBcb,\n    has_new_ibge: hasNewIbge,\n    has_new_bcb: hasNewBcb,\n    db_ultimo_ano_pop: dbPop,\n    api_ultimo_ano_pop: maxIbgePop,\n    db_ultima_data_selic: dbSelic,\n    api_ultima_data_selic: bcbIso\n  }\n}];"
+        "jsCode": "const db = $('2. Supabase - Consultar Ultimos Periodos').first().json;\nconst ibgeList = $('3a. IBGE - Checar Ultimo Ano Populacao').all().map(i => i.json);\nconst bcbLast = $('3b. BCB - Checar Ultima Selic').first().json;\n\nconst maxIbgePop = ibgeList.length\n  ? Math.max(...ibgeList.map(p => parseInt(p.id, 10)).filter(n => !Number.isNaN(n)))\n  : 0;\n\nlet bcbIso = '1900-01-01';\nlet bcbVal = null;\nif (bcbLast && bcbLast.data) {\n  const [dd, mm, yyyy] = String(bcbLast.data).split('/');\n  bcbIso = `${yyyy}-${mm}-${dd}`;\n  bcbVal = parseFloat(String(bcbLast.valor).replace(',', '.'));\n}\n\nconst dbPop = parseInt(db.ultimo_ano_pop || '0', 10);\nconst dbSelic = String(db.ultima_data_selic || '1900-01-01');\n\nconst hasNewIbge = maxIbgePop > dbPop;\nconst hasNewBcb = bcbIso > dbSelic;\n\nreturn [{\n  json: {\n    has_new_data: hasNewIbge || hasNewBcb,\n    has_new_ibge: hasNewIbge,\n    has_new_bcb: hasNewBcb,\n    db_ultimo_ano_pop: dbPop,\n    api_ultimo_ano_pop: maxIbgePop,\n    db_ultima_data_selic: dbSelic,\n    api_ultima_data_selic: bcbIso,\n    api_ultima_selic_valor: bcbVal,\n    bcb_raw_payload: JSON.stringify([bcbLast])\n  }\n}];"
       },
       "id": "node-compare",
-      "name": "Comparar API vs Supabase",
+      "name": "4. Comparar APIs vs Supabase",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -94,18 +94,30 @@
     {
       "parameters": {
         "conditions": {
-          "boolean": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.has_new_data }}",
-              "value2": true
+              "id": "cond-new-data",
+              "leftValue": "={{ $json.has_new_data }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
             }
-          ]
-        }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
       "id": "node-if",
-      "name": "Existem Dados Novos?",
+      "name": "5. Existem Dados Novos?",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
+      "typeVersion": 2.2,
       "position": [
         1180,
         300
@@ -113,102 +125,110 @@
     },
     {
       "parameters": {
-        "command": "cd /caminho/para/radar-expansao && .venv/bin/python -m src.run_pipeline --incremental"
+        "operation": "executeQuery",
+        "query": "INSERT INTO bronze.bcb_series (fonte, serie_codigo, serie_nome, data_inicial, data_final, endpoint, parametros, payload, payload_hash)\nVALUES (\n  'BCB',\n  432,\n  'selic_meta',\n  '{{ $json.api_ultima_data_selic }}'::date,\n  '{{ $json.api_ultima_data_selic }}'::date,\n  'https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/1?formato=json',\n  '{\"origem\":\"n8n_cloud\"}'::jsonb,\n  '{{ $json.bcb_raw_payload }}'::jsonb,\n  md5('{{ $json.bcb_raw_payload }}')\n)\nON CONFLICT (serie_codigo, data_inicial, data_final, payload_hash) DO NOTHING;\n\nINSERT INTO silver.dim_calendario (data, ano, mes, trimestre, ano_mes, nome_mes)\nVALUES (\n  '{{ $json.api_ultima_data_selic }}'::date,\n  EXTRACT(YEAR FROM '{{ $json.api_ultima_data_selic }}'::date)::int,\n  EXTRACT(MONTH FROM '{{ $json.api_ultima_data_selic }}'::date)::int,\n  EXTRACT(QUARTER FROM '{{ $json.api_ultima_data_selic }}'::date)::int,\n  TO_CHAR('{{ $json.api_ultima_data_selic }}'::date, 'YYYY-MM'),\n  TO_CHAR('{{ $json.api_ultima_data_selic }}'::date, 'TMMonth')\n)\nON CONFLICT (data) DO NOTHING;\n\nINSERT INTO silver.fato_indicadores_macro (data, indicador, valor, granularidade, fonte)\nVALUES (\n  '{{ $json.api_ultima_data_selic }}'::date,\n  'selic_meta',\n  {{ $json.api_ultima_selic_valor }},\n  'diaria',\n  'BCB'\n)\nON CONFLICT (data, indicador) DO UPDATE SET\n  valor = EXCLUDED.valor,\n  atualizado_em = NOW();",
+        "options": {}
       },
-      "id": "node-run-pipeline",
-      "name": "Executar Pipeline Incremental (Bronze->Silver->Gold)",
-      "type": "n8n-nodes-base.executeCommand",
-      "typeVersion": 1,
+      "id": "node-pg-upsert",
+      "name": "6a. Supabase - Atualizar Bronze e Silver",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
       "position": [
-        1440,
+        1460,
         200
-      ]
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "CONFIGURAR_NO_N8N",
+          "name": "Supabase Postgres (Radar de Expansao)"
+        }
+      }
     },
     {
       "parameters": {},
       "id": "node-noop",
-      "name": "Base Ja Atualizada",
+      "name": "6b. Base Ja Atualizada",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        1440,
+        1460,
         420
       ]
     }
   ],
   "connections": {
-    "Agendamento Semanal (Segunda 06h)": {
+    "1. Agendamento Semanal (Segunda 06h)": {
       "main": [
         [
           {
-            "node": "Supabase - Consultar Ultimos Periodos",
+            "node": "2. Supabase - Consultar Ultimos Periodos",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Supabase - Consultar Ultimos Periodos": {
+    "2. Supabase - Consultar Ultimos Periodos": {
       "main": [
         [
           {
-            "node": "IBGE - Checar Ultimo Ano Populacao",
+            "node": "3a. IBGE - Checar Ultimo Ano Populacao",
             "type": "main",
             "index": 0
           },
           {
-            "node": "BCB - Checar Ultima Data Selic",
+            "node": "3b. BCB - Checar Ultima Selic",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "IBGE - Checar Ultimo Ano Populacao": {
+    "3a. IBGE - Checar Ultimo Ano Populacao": {
       "main": [
         [
           {
-            "node": "Comparar API vs Supabase",
+            "node": "4. Comparar APIs vs Supabase",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "BCB - Checar Ultima Data Selic": {
+    "3b. BCB - Checar Ultima Selic": {
       "main": [
         [
           {
-            "node": "Comparar API vs Supabase",
+            "node": "4. Comparar APIs vs Supabase",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Comparar API vs Supabase": {
+    "4. Comparar APIs vs Supabase": {
       "main": [
         [
           {
-            "node": "Existem Dados Novos?",
+            "node": "5. Existem Dados Novos?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Existem Dados Novos?": {
+    "5. Existem Dados Novos?": {
       "main": [
         [
           {
-            "node": "Executar Pipeline Incremental (Bronze->Silver->Gold)",
+            "node": "6a. Supabase - Atualizar Bronze e Silver",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Base Ja Atualizada",
+            "node": "6b. Base Ja Atualizada",
             "type": "main",
             "index": 0
           }
